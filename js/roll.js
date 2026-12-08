@@ -1,0 +1,312 @@
+// Piano roll built directly from DSP pitch registers (no FFT).
+(function (global) {
+  'use strict';
+
+  const { COLORS } = global.SPCViz;
+  const { FRAME, FRAME_BYTES, FLAG_NOISE, FLAG_KON } = global.SPCScan;
+  const FRAME_SEC = FRAME / 32000;
+  const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  const MIX_HEIGHT = 380;
+  const PERC_ROW = 4;            // px per channel in the percussion strip (mix view)
+  const PERC_H = PERC_ROW * 8 + 6;
+  const LANE_HEIGHT = 56;
+  const BG = '#0e0f13';
+
+  const noteName = (m) => {
+    const r = Math.round(m);
+    return NOTE_NAMES[((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1);
+  };
+
+  function hexA(color, a) {
+    const n = parseInt(color.slice(1), 16);
+    return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a.toFixed(3)})`;
+  }
+
+  // ---------- data ----------
+  class RollData {
+    constructor() {
+      this.data = new Uint8Array(FRAME_BYTES * 6000);
+      this.count = 0;
+      this.base = {};      // srcn -> base Hz at pitch $1000 (0 = unpitched)
+      this.version = 0;
+      this.min = Infinity;
+      this.max = -Infinity;
+      this.used = 0;       // bitmask of channels that ever sound
+    }
+
+    append(roll) {
+      for (const s of roll.samples) this.base[s.srcn] = s.baseHz;
+      const need = (roll.start + roll.count) * FRAME_BYTES;
+      if (need > this.data.length) {
+        const bigger = new Uint8Array(Math.max(need, this.data.length * 2));
+        bigger.set(this.data);
+        this.data = bigger;
+      }
+      this.data.set(roll.data, roll.start * FRAME_BYTES);
+      const from = roll.start;
+      this.count = roll.start + roll.count;
+      for (let f = from; f < this.count; f++) {
+        for (let v = 0; v < 8; v++) {
+          if (!this.level(f, v)) continue;
+          this.used |= 1 << v;
+          const m = this.midi(f, v);
+          if (m === null) continue;
+          if (m < this.min) this.min = m;
+          if (m > this.max) this.max = m;
+        }
+      }
+      this.version++;
+    }
+
+    level(f, v) { return this.data[f * FRAME_BYTES + v * 5 + 3]; }
+    flags(f, v) { return this.data[f * FRAME_BYTES + v * 5 + 4]; }
+    srcn(f, v) { return this.data[f * FRAME_BYTES + v * 5 + 2]; }
+    // MIDI note number (fractional) or null for noise / unpitched samples
+    midi(f, v) {
+      const o = f * FRAME_BYTES + v * 5, d = this.data;
+      if (d[o + 4] & FLAG_NOISE) return null;
+      const base = this.base[d[o + 2]];
+      const pitch = d[o] | (d[o + 1] << 8);
+      if (!base || !pitch) return null;
+      return 69 + 12 * Math.log2((base * pitch) / 4096 / 440);
+    }
+
+    range() {
+      if (this.min > this.max) return { lo: 48, hi: 84 };
+      let lo = Math.floor(this.min) - 2, hi = Math.ceil(this.max) + 2;
+      if (hi - lo < 24) { const c = (hi + lo) / 2; lo = Math.floor(c - 12); hi = lo + 24; }
+      return { lo: Math.max(0, lo), hi: Math.min(127, hi) };
+    }
+  }
+
+  // ---------- view ----------
+  class PianoRoll {
+    constructor(axis, canvas, overlay, tip) {
+      this.axis = axis;
+      this.canvas = canvas;
+      this.overlay = overlay;
+      this.tip = tip;
+      this.ctx = canvas.getContext('2d');
+      this.mode = 'mix';
+      this.renderKey = '';
+      this.view = { t0: 0, t1: 1 };
+      this.data = null;
+      this.onSeek = null;
+      window.addEventListener('resize', () => this.layout());
+      canvas.addEventListener('mousemove', (e) => this.hover(e));
+      canvas.addEventListener('mouseleave', () => { this.tip.hidden = true; });
+      canvas.addEventListener('click', (e) => {
+        if (!this.onSeek) return;
+        const x = e.offsetX;
+        this.onSeek(this.view.t0 + (x / this.width) * (this.view.t1 - this.view.t0));
+      });
+      this.layout();
+    }
+
+    setMode(mode) { this.mode = mode; this.layout(); }
+
+    layout() {
+      const w = Math.max(100, Math.floor(this.canvas.parentElement.clientWidth));
+      const h = this.mode === 'mix' ? MIX_HEIGHT : LANE_HEIGHT * 8;
+      for (const c of [this.canvas, this.overlay]) { c.width = w; c.height = h; c.style.height = h + 'px'; }
+      this.axis.width = 44; this.axis.height = h; this.axis.style.height = h + 'px';
+      this.width = w; this.height = h;
+      this.renderKey = '';
+    }
+
+    // y position (center) of a note in the plot area [top, top + plotH]
+    geometry(lo, hi, lane) {
+      if (this.mode === 'mix') {
+        const plotH = this.height - PERC_H;
+        return { top: 0, plotH, noteH: Math.max(2, plotH / (hi - lo + 1) - 1), percTop: plotH + 4 };
+      }
+      const top = lane * LANE_HEIGHT + 3, plotH = LANE_HEIGHT - 10;
+      return { top, plotH, noteH: Math.max(1.5, plotH / (hi - lo + 1)), percTop: top + plotH + 1 };
+    }
+
+    // data: RollData, enabled: bool[8], t0/t1: visible time range (s)
+    render(data, enabled, t0, t1) {
+      this.data = data;
+      this.view = { t0, t1 };
+      const key = [data.version, enabled.join(), this.mode, t0.toFixed(3), t1.toFixed(3), this.width].join('|');
+      if (key === this.renderKey) return;
+      this.renderKey = key;
+
+      const ctx = this.ctx, w = this.width, h = this.height;
+      ctx.fillStyle = BG;
+      ctx.fillRect(0, 0, w, h);
+      const { lo, hi } = data.range();
+      this.range = { lo, hi };
+      const lanes = this.mode === 'mix' ? [null] : [0, 1, 2, 3, 4, 5, 6, 7];
+
+      // background: black-key rows + C lines
+      for (const lane of lanes) {
+        const g = this.geometry(lo, hi, lane ?? 0);
+        const rowH = g.plotH / (hi - lo + 1);
+        for (let m = lo; m <= hi; m++) {
+          const y = g.top + (hi - m) * rowH;
+          const pc = ((m % 12) + 12) % 12;
+          if ([1, 3, 6, 8, 10].includes(pc) && rowH >= 3) {
+            ctx.fillStyle = 'rgba(255,255,255,.025)';
+            ctx.fillRect(0, y, w, rowH);
+          }
+          if (pc === 0) {
+            ctx.fillStyle = 'rgba(255,255,255,.09)';
+            ctx.fillRect(0, Math.round(y + rowH) - 1, w, 1);
+          }
+        }
+        if (lane !== null && lane > 0) {
+          ctx.fillStyle = 'rgba(255,255,255,.18)';
+          ctx.fillRect(0, lane * LANE_HEIGHT, w, 1);
+        }
+      }
+      if (this.mode === 'mix') {
+        ctx.fillStyle = 'rgba(255,255,255,.12)';
+        ctx.fillRect(0, h - PERC_H, w, 1);
+      }
+
+      const f0 = t0 / FRAME_SEC, f1 = t1 / FRAME_SEC;
+      const pxPerFrame = w / (f1 - f0);
+      const fStart = Math.max(0, Math.floor(f0)), fEnd = Math.min(data.count, Math.ceil(f1) + 1);
+
+      for (let v = 0; v < 8; v++) {
+        const g = this.geometry(lo, hi, this.mode === 'mix' ? 0 : v);
+        const rowH = g.plotH / (hi - lo + 1);
+        const dim = enabled[v] ? 1 : 0.18;
+        const color = COLORS[v];
+        let run = null;
+        const flush = (fe) => {
+          const x = (run.f - f0) * pxPerFrame;
+          const wid = Math.max(1, (fe - run.f) * pxPerFrame - (pxPerFrame > 3 ? 1 : 0));
+          const a = (0.35 + 0.65 * Math.sqrt(run.lv / 255)) * dim;
+          ctx.fillStyle = hexA(color, a);
+          let y, hh;
+          if (run.m === null) {
+            y = this.mode === 'mix' ? g.percTop + v * PERC_ROW : g.percTop;
+            hh = this.mode === 'mix' ? PERC_ROW - 1 : 4;
+          } else {
+            y = g.top + (hi - run.m) * rowH + (rowH - g.noteH) / 2;
+            hh = g.noteH;
+          }
+          ctx.fillRect(x, y, wid, hh);
+          if (run.kon && wid >= 3) {
+            ctx.fillStyle = `rgba(255,255,255,${(0.7 * dim).toFixed(3)})`;
+            ctx.fillRect(x, y, Math.min(2, wid), hh);
+          }
+          run = null;
+        };
+        for (let f = fStart; f < fEnd; f++) {
+          const lv = data.level(f, v);
+          const kon = data.flags(f, v) & FLAG_KON;
+          const m = lv ? data.midi(f, v) : null;
+          if (run && (!lv || kon || (m === null) !== (run.m === null) ||
+            (m !== null && Math.abs(m - run.m) > 0.35))) flush(f);
+          if (!lv) continue;
+          if (!run) run = { f, m: m === null ? null : Math.round(m * 4) / 4, lv, kon };
+          else if (lv > run.lv) run.lv = lv;
+        }
+        if (run) flush(fEnd);
+      }
+      this.drawAxis(lo, hi);
+    }
+
+    drawAxis(lo, hi) {
+      const a = this.axis.getContext('2d');
+      const h = this.height;
+      a.clearRect(0, 0, 44, h);
+      a.textBaseline = 'middle';
+      if (this.mode === 'mix') {
+        const g = this.geometry(lo, hi, 0);
+        const rowH = g.plotH / (hi - lo + 1);
+        a.font = '11px system-ui, sans-serif';
+        a.fillStyle = '#8c90a0';
+        for (let m = lo; m <= hi; m++) {
+          if (((m % 12) + 12) % 12 !== 0) continue;
+          a.fillText(noteName(m), 6, g.top + (hi - m) * rowH + rowH / 2);
+        }
+        a.font = '10px system-ui, sans-serif';
+        a.fillText('打楽器', 4, h - PERC_H / 2);
+      } else {
+        a.font = 'bold 13px system-ui, sans-serif';
+        for (let c = 0; c < 8; c++) {
+          a.fillStyle = COLORS[c];
+          a.fillText(String(c + 1), 18, c * LANE_HEIGHT + LANE_HEIGHT / 2);
+          if (c > 0) { a.fillStyle = 'rgba(255,255,255,.18)'; a.fillRect(0, c * LANE_HEIGHT, 44, 1); }
+        }
+      }
+    }
+
+    // Playhead + loop marker (cheap; redrawn every animation frame)
+    drawOverlay(playSec, loop) {
+      const o = this.overlay.getContext('2d');
+      const { t0, t1 } = this.view, w = this.width, h = this.height;
+      o.clearRect(0, 0, w, h);
+      const xOf = (s) => ((s - t0) / (t1 - t0)) * w;
+      if (loop) {
+        const x = Math.round(xOf(loop.start)) + 0.5;
+        if (x >= 0 && x <= w) {
+          o.strokeStyle = 'rgba(240,184,76,.8)';
+          o.setLineDash([4, 4]);
+          o.beginPath(); o.moveTo(x, 0); o.lineTo(x, h); o.stroke();
+          o.setLineDash([]);
+          o.fillStyle = 'rgba(240,184,76,.9)';
+          o.font = '11px system-ui, sans-serif';
+          o.fillText('ループ', x + 4, 12);
+        }
+      }
+      const px = Math.round(xOf(playSec)) + 0.5;
+      if (px >= 0 && px <= w) {
+        o.strokeStyle = 'rgba(255,255,255,.9)';
+        o.beginPath(); o.moveTo(px, 0); o.lineTo(px, h); o.stroke();
+      }
+    }
+
+    hover(e) {
+      const data = this.data;
+      if (!data || !this.range) return;
+      const { t0, t1 } = this.view, { lo, hi } = this.range;
+      const x = e.offsetX, y = e.offsetY;
+      const sec = t0 + (x / this.width) * (t1 - t0);
+      const f = Math.floor(sec / FRAME_SEC);
+      let text = fmtTime(sec);
+      if (f >= 0 && f < data.count) {
+        let lane = 0, g;
+        if (this.mode === 'lanes') lane = Math.min(7, Math.floor(y / LANE_HEIGHT));
+        g = this.geometry(lo, hi, lane);
+        const rowH = g.plotH / (hi - lo + 1);
+        const inPerc = y >= g.percTop - 1;
+        const mAt = hi - (y - g.top) / rowH + 0.5;
+        let best = -1, bestD = Infinity;
+        const voices = this.mode === 'lanes' ? [lane] : [0, 1, 2, 3, 4, 5, 6, 7];
+        for (const v of voices) {
+          if (!data.level(f, v)) continue;
+          const m = data.midi(f, v);
+          if (inPerc) {
+            if (m === null && (this.mode === 'lanes' || Math.floor((y - g.percTop) / PERC_ROW) === v)) { best = v; break; }
+          } else if (m !== null && Math.abs(m - mAt) < bestD) { bestD = Math.abs(m - mAt); best = v; }
+        }
+        if (best >= 0 && (inPerc || bestD < 1)) {
+          const m = data.midi(f, best);
+          const src = data.srcn(f, best).toString(16).toUpperCase().padStart(2, '0');
+          const noise = data.flags(f, best) & FLAG_NOISE;
+          text += `  ch${best + 1}  ${m === null ? (noise ? 'ノイズ' : '音程なし') : noteName(m)}  音色 ${src}`;
+        } else if (!inPerc) {
+          text += `  ${noteName(mAt)}`;
+        }
+      }
+      this.tip.textContent = text;
+      this.tip.hidden = false;
+      const tw = this.tip.offsetWidth;
+      this.tip.style.left = Math.min(this.width - tw - 4, x + 12) + 'px';
+      this.tip.style.top = Math.max(0, y - 28) + 'px';
+    }
+  }
+
+  function fmtTime(sec) {
+    sec = Math.max(0, sec);
+    const m = Math.floor(sec / 60), s = sec - m * 60;
+    return `${m}:${s.toFixed(1).padStart(4, '0')}`;
+  }
+
+  global.SPCRoll = { RollData, PianoRoll };
+})(window);

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SPC Channel Player</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header>
+    <h1>SPC Channel Player</h1>
+    <p class="sub">SNES の SPC ファイルを 8 チャンネル個別に ON/OFF して再生</p>
+  </header>
+
+  <main>
+    <section id="drop" class="drop">
+      <p>SPC ファイルをここにドロップ</p>
+      <label class="btn">
+        ファイルを選択
+        <input id="file" type="file" accept=".spc" multiple hidden>
+      </label>
+      <button id="demo" class="btn ghost" type="button">テスト曲を読み込む</button>
+    </section>
+
+    <section class="player">
+      <div class="info">
+        <div id="title" class="title">ファイル未選択</div>
+        <div id="meta" class="meta"></div>
+      </div>
+
+      <div class="transport">
+        <button id="prev" class="icon" title="前の曲" disabled>⏮</button>
+        <button id="play" class="icon big" title="再生/一時停止 (Space)" disabled>▶</button>
+        <button id="stop" class="icon" title="最初から" disabled>⏹</button>
+        <button id="next" class="icon" title="次の曲" disabled>⏭</button>
+        <div class="time"><span id="elapsed">0:00</span> / <span id="length">--:--</span></div>
+        <label class="opt vol">音量 <input id="volume" type="range" min="0" max="100" value="80"></label>
+      </div>
+
+      <div class="transport2">
+        <label class="opt">ループ
+          <select id="repeatMode" title="曲の終わり＝曲情報の長さ（なければ検出した 1 ループの終わり）">
+            <option value="game" selected>ゲームと同じループ</option>
+            <option value="restart">冒頭からループ</option>
+            <option value="once">ループなし（フェードして終了）</option>
+          </select>
+        </label>
+        <label class="opt" title="ループするたびにチャネルの ON/OFF パターンを切り替えます">ランダムチャネル
+          <select id="cycleMode">
+            <option value="off" selected>オフ</option>
+            <option value="seq">順番に</option>
+            <option value="random">ランダム</option>
+          </select>
+        </label>
+        <label class="opt">チャネルパターン
+          <select id="cyclePattern">
+            <option value="solo" selected>1 チャネルごと</option>
+            <option value="all">チャネルの全組み合わせ</option>
+          </select>
+        </label>
+        <span id="cycleStatus" class="cycleStatus"></span>
+      </div>
+
+      <div class="seek">
+        <div class="seekTrack">
+          <div id="seekCached" class="seekCached"></div>
+          <div id="loopMark" class="loopMark" title="ループ開始位置" hidden></div>
+          <input id="seek" type="range" min="0" max="300" step="0.1" value="0" disabled>
+        </div>
+        <div class="seekStatus"><span id="anaStatus"></span><span id="seekStatus"></span></div>
+      </div>
+
+      <div class="viz">
+        <div class="viz-head">
+          <div class="seg" role="tablist">
+            <button id="tabRoll" class="segBtn active" type="button">ピアノロール</button>
+            <button id="tabFft" class="segBtn" type="button">FFT（リアルタイム）</button>
+          </div>
+          <div class="viz-opts">
+            <label id="zoomBox" class="opt">表示範囲
+              <select id="zoom">
+                <option value="0" selected>曲全体</option>
+                <option value="30">30 秒</option>
+                <option value="10">10 秒</option>
+              </select>
+            </label>
+            <div class="seg" role="group">
+              <button id="viewMix" class="segBtn active" type="button">重ねて表示</button>
+              <button id="viewLanes" class="segBtn" type="button">チャンネル別</button>
+            </div>
+            <label id="fftBox" class="opt" hidden>FFT
+              <select id="fftSize">
+                <option value="2048">2048（時間重視）</option>
+                <option value="4096" selected>4096</option>
+                <option value="8192">8192（音程重視）</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div id="rollBody" class="viz-body">
+          <canvas id="rollAxis" class="vizAxis"></canvas>
+          <div class="vizMain">
+            <canvas id="rollCanvas" class="rollCanvas"></canvas>
+            <canvas id="rollOverlay" class="vizOverlay"></canvas>
+            <div id="rollTip" class="rollTip" hidden></div>
+          </div>
+        </div>
+        <p id="rollEmpty" class="hint">曲を読み込むと、各チャンネルの音程データからピアノロールを作ります（クリックでその位置へシーク）。</p>
+        <div id="fftBody" class="viz-body" hidden>
+          <canvas id="vizAxis" class="vizAxis"></canvas>
+          <div class="vizMain">
+            <canvas id="vizCanvas"></canvas>
+            <canvas id="vizOverlay" class="vizOverlay"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="ch-head">
+        <h2>チャンネル</h2>
+        <div class="ch-actions">
+          <button id="allOn" class="btn small">全て ON</button>
+          <button id="allOff" class="btn small ghost">全て OFF</button>
+        </div>
+      </div>
+      <div id="channels" class="channels"></div>
+      <p class="hint">クリックで ON/OFF ・ S でソロ ・ キーボード: 1〜8 で切替、Shift+1〜8 でソロ、0 で全て ON、Space で再生/一時停止、← → で 5 秒シーク</p>
+    </section>
+
+    <section id="playlistBox" class="playlist" hidden>
+      <h2>プレイリスト</h2>
+      <ol id="playlist"></ol>
+    </section>
+
+    <p id="error" class="error" hidden></p>
+  </main>
+
+  <script src="js/smp.js"></script>
+  <script src="js/dsp.js"></script>
+  <script src="js/spc.js"></script>
+  <script src="js/scan.js"></script>
+  <script src="js/viz.js"></script>
+  <script src="js/roll.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

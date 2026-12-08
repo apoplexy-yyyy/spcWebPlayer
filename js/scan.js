@@ -1,0 +1,255 @@
+// Song scanner: emulates a song ahead of playback, collecting
+//  - seek snapshots
+//  - the loop point (from the key-on event sequence)
+//  - per-channel pitch/volume frames for the piano roll
+//  - the base pitch of each instrument sample
+(function (global) {
+  'use strict';
+
+  const isNode = typeof module !== 'undefined' && module.exports;
+  const { SPCEmu, SAMPLE_RATE } = isNode ? require('./spc.js') : global.SPC;
+
+  const MAX_SEC = 900;          // give up after 15 minutes of emulated audio
+  const FRAME = 320;            // samples per piano-roll frame (10 ms)
+  const FRAME_BYTES = 40;       // 8 voices x [pitchLo, pitchHi, srcn, level, flags]
+  const CHECK_EVERY = 10 * SAMPLE_RATE;
+  const MIN_PERIOD = 2 * SAMPLE_RATE;   // shortest loop accepted
+  const MIN_CONFIRM = 30 * SAMPLE_RATE; // repetition must be confirmed for this long
+  const SILENCE_END = 5 * SAMPLE_RATE;  // silence this long = song ended
+  const TOLERANCE = 480;        // 15 ms: timing jitter allowed between loop iterations
+
+  const FLAG_NOISE = 1, FLAG_KON = 2;
+
+  // ---------- BRR sample analysis ----------
+  function decodeSample(ram, start, loop) {
+    const out = [];
+    let addr = start, p1 = 0, p2 = 0, looped = false;
+    for (let blk = 0; blk < 4096; blk++) {
+      const header = ram[addr];
+      const shift = header >> 4, filter = header & 0x0C;
+      for (let i = 0; i < 16; i++) {
+        const byte = ram[(addr + 1 + (i >> 1)) & 0xFFFF];
+        let s = (((i & 1) ? (byte & 0x0F) : (byte >> 4)) ^ 8) - 8;
+        s = (s << shift) >> 1;
+        if (shift >= 0x0D) s = (s >> 25) << 11;
+        const q2 = p2 >> 1;
+        if (filter >= 8) {
+          s += p1 - q2;
+          if (filter === 8) { s += q2 >> 4; s += (p1 * -3) >> 6; }
+          else { s += (p1 * -13) >> 7; s += (q2 * 3) >> 4; }
+        } else if (filter) { s += p1 >> 1; s += (-p1) >> 5; }
+        s = s > 32767 ? 32767 : s < -32768 ? -32768 : s;
+        s = ((s * 2) << 16) >> 16;
+        out.push(s);
+        p2 = p1; p1 = s;
+      }
+      if (header & 1) { looped = !!(header & 2); break; }
+      addr = (addr + 9) & 0xFFFF;
+    }
+    let loopIndex = -1;
+    const off = loop - start;
+    if (looped && off >= 0 && off % 9 === 0 && (off / 9) * 16 < out.length) loopIndex = (off / 9) * 16;
+    return { pcm: Float32Array.from(out), loopIndex };
+  }
+
+  // YIN pitch detection. Returns period in samples or 0 if unpitched.
+  function detectPeriod(x, W, maxLag) {
+    const d = new Float32Array(maxLag + 1);
+    for (let tau = 1; tau <= maxLag; tau++) {
+      let sum = 0;
+      for (let j = 0; j < W; j++) { const v = x[j] - x[j + tau]; sum += v * v; }
+      d[tau] = sum;
+    }
+    const cm = new Float32Array(maxLag + 1);
+    cm[0] = 1;
+    let run = 0;
+    for (let tau = 1; tau <= maxLag; tau++) {
+      run += d[tau];
+      cm[tau] = run > 0 ? (d[tau] * tau) / run : 1;
+    }
+    const minLag = 8;
+    let best = -1;
+    for (let tau = minLag; tau <= maxLag; tau++) {
+      if (cm[tau] < 0.15) {
+        while (tau + 1 <= maxLag && cm[tau + 1] < cm[tau]) tau++;
+        best = tau;
+        break;
+      }
+    }
+    if (best < 0) {
+      let m = Infinity;
+      for (let tau = minLag; tau <= maxLag; tau++) if (cm[tau] < m) { m = cm[tau]; best = tau; }
+      if (m > 0.35) return 0;
+    }
+    // parabolic interpolation
+    if (best > 1 && best < maxLag) {
+      const a = cm[best - 1], b = cm[best], c = cm[best + 1];
+      const den = a - 2 * b + c;
+      if (den !== 0) return best + (0.5 * (a - c)) / den;
+    }
+    return best;
+  }
+
+  // Base frequency (Hz) of a sample when played at pitch $1000, or 0 if unpitched.
+  function analyzeSample(ram, dirReg, srcn) {
+    const d = (dirReg * 0x100 + srcn * 4) & 0xFFFF;
+    const start = ram[d] | (ram[(d + 1) & 0xFFFF] << 8);
+    const loop = ram[(d + 2) & 0xFFFF] | (ram[(d + 3) & 0xFFFF] << 8);
+    const { pcm, loopIndex } = decodeSample(ram, start, loop);
+    const MAXLAG = 2048, WIN = 1024;
+    let buf, W, maxLag;
+    if (loopIndex >= 0 && pcm.length - loopIndex >= 8) {
+      // looped: the loop region repeats forever, so build a long periodic buffer
+      const seg = pcm.subarray(loopIndex);
+      maxLag = Math.min(MAXLAG, Math.max(seg.length, 64));
+      W = WIN;
+      buf = new Float32Array(W + maxLag + 1);
+      for (let i = 0; i < buf.length; i++) buf[i] = seg[i % seg.length];
+    } else {
+      // one-shot: skip the quiet lead-in, analyse what follows
+      let off = 0;
+      let peak = 0;
+      for (let i = 0; i < pcm.length; i++) peak = Math.max(peak, Math.abs(pcm[i]));
+      while (off < pcm.length && Math.abs(pcm[off]) < peak * 0.1) off++;
+      off = Math.min(pcm.length, off + 64);
+      const avail = pcm.length - off;
+      W = Math.min(WIN, Math.floor(avail / 2));
+      maxLag = Math.min(MAXLAG, avail - W - 1);
+      if (W < 128 || maxLag < 32) return { srcn, start, baseHz: 0 };
+      buf = pcm.subarray(off);
+    }
+    let energy = 0;
+    for (let i = 0; i < W; i++) energy += buf[i] * buf[i];
+    if (energy / W < 100) return { srcn, start, baseHz: 0 };
+    const period = detectPeriod(buf, W, maxLag);
+    return { srcn, start, baseHz: period > 0 ? SAMPLE_RATE / period : 0 };
+  }
+
+  // ---------- scanner ----------
+  class SongScanner {
+    constructor(buffer) {
+      this.emu = new SPCEmu(buffer);
+      this.times = [];
+      this.keys = [];
+      this.lastSound = -1;
+      this.nextCheck = CHECK_EVERY;
+      this.result = null;
+      this.konMask = 0;
+      this.frameData = new Uint8Array(FRAME_BYTES * 6000);
+      this.frameCount = 0;
+      this.framesSent = 0;
+      this.samples = {};      // srcn -> analysis
+      this.newSamples = [];
+      this.emu.dsp.onKeyOn = (voice, srcn, t) => {
+        this.times.push(t);
+        this.keys.push((voice << 8) | srcn);
+        this.konMask |= 1 << voice;
+        if (!this.samples[srcn]) {
+          const info = analyzeSample(this.emu.smp.ram, this.emu.dsp.regs[0x5D], srcn);
+          this.samples[srcn] = info;
+          this.newSamples.push(info);
+        }
+      };
+    }
+
+    get position() { return this.emu.samplesPlayed; }
+
+    recordFrame() {
+      if ((this.frameCount + 1) * FRAME_BYTES > this.frameData.length) {
+        const bigger = new Uint8Array(this.frameData.length * 2);
+        bigger.set(this.frameData);
+        this.frameData = bigger;
+      }
+      const dsp = this.emu.dsp, regs = dsp.regs, out = this.frameData;
+      const non = regs[0x3D];
+      let p = this.frameCount * FRAME_BYTES;
+      for (let v = 0; v < 8; v++) {
+        const b = v << 4;
+        const vl = (regs[b] << 24) >> 24, vr = (regs[b | 1] << 24) >> 24;
+        const vol = Math.max(Math.abs(vl), Math.abs(vr));
+        const level = Math.min(255, (dsp.voices[v].env * vol) >> 10);
+        out[p++] = regs[b | 2];
+        out[p++] = regs[b | 3] & 0x3F;
+        out[p++] = regs[b | 4];
+        out[p++] = level;
+        out[p++] = ((non >> v) & 1 ? FLAG_NOISE : 0) | ((this.konMask >> v) & 1 ? FLAG_KON : 0);
+      }
+      this.konMask = 0;
+      this.frameCount++;
+    }
+
+    // Emulates up to `samples` more. Returns the result object once finished, else null.
+    step(samples) {
+      if (this.result) return this.result;
+      const emu = this.emu;
+      const end = emu.samplesPlayed + samples;
+      while (emu.samplesPlayed < end) {
+        emu.renderFloat(null, null, FRAME);
+        this.recordFrame();
+        const voices = emu.dsp.voices;
+        for (let i = 0; i < 8; i++) {
+          if (voices[i].env > 0) { this.lastSound = emu.samplesPlayed; break; }
+        }
+        const pos = emu.samplesPlayed;
+        if (this.lastSound >= 0 && pos - this.lastSound > SILENCE_END) {
+          return this.finish({ type: 'end', end: this.lastSound });
+        }
+        if (pos >= this.nextCheck) {
+          this.nextCheck += CHECK_EVERY;
+          const loop = this.detectLoop();
+          if (loop) return this.finish(loop);
+        }
+        if (pos >= MAX_SEC * SAMPLE_RATE) return this.finish({ type: 'none', scanned: pos });
+      }
+      return null;
+    }
+
+    finish(result) {
+      this.emu.dsp.onKeyOn = null;
+      this.result = result;
+      return result;
+    }
+
+    detectLoop() {
+      const t = this.times, k = this.keys, n = t.length;
+      if (n < 16) return null;
+      for (let p = 1; p <= n >> 1; p++) {
+        if (k[n - 1] !== k[n - 1 - p]) continue;
+        // Each event must recur one period later with the same voice/sample.
+        // Drivers that accumulate fractional tempo shift notes by a tick between
+        // iterations, so the period is compared with a tolerance.
+        const period = t[n - 1] - t[n - 1 - p];
+        if (period < MIN_PERIOD) continue;
+        let i = n - 1;
+        while (i - p >= 0 && k[i] === k[i - p] && Math.abs(t[i] - t[i - p] - period) <= TOLERANCE) i--;
+        const s = i + 1; // every event from s onwards repeats the event p earlier
+        if (n - s < p) continue;
+        if (this.emu.samplesPlayed - t[s] < Math.max(MIN_CONFIRM, period)) continue;
+        return { type: 'loop', loopStart: t[s - p], loopEnd: t[s] };
+      }
+      return null;
+    }
+
+    // Snapshots taken since index `from`
+    snapshotsFrom(from) {
+      const out = [];
+      const snaps = this.emu.snaps;
+      for (let i = from; i < snaps.length; i++) if (snaps[i]) out.push({ k: i, state: snaps[i] });
+      return out;
+    }
+
+    // New piano-roll frames and sample analyses since the last call
+    takeRoll() {
+      const start = this.framesSent;
+      const data = this.frameData.slice(start * FRAME_BYTES, this.frameCount * FRAME_BYTES);
+      this.framesSent = this.frameCount;
+      const samples = this.newSamples;
+      this.newSamples = [];
+      return { start, count: this.frameCount - start, data, samples };
+    }
+  }
+
+  const api = { SongScanner, analyzeSample, FRAME, FRAME_BYTES, FLAG_NOISE, FLAG_KON };
+  if (isNode) module.exports = api;
+  else global.SPCScan = api;
+})(typeof window !== 'undefined' ? window : globalThis);
