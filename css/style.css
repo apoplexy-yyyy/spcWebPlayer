@@ -20,6 +20,7 @@ body {
 }
 header { padding: 24px 24px 8px; max-width: 960px; margin: 0 auto; }
 h1 { margin: 0; font-size: 24px; letter-spacing: .02em; }
+.version { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 0; margin-left: 6px; }
 h2 { margin: 0; font-size: 15px; color: var(--muted); font-weight: 600; }
 .sub { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
 main { max-width: 960px; margin: 0 auto; padding: 8px 24px 40px; display: grid; gap: 16px; }
