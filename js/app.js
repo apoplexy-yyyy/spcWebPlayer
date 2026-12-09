@@ -5,6 +5,7 @@
   const { Spectrogram, COLORS } = window.SPCViz;
   const { RollData, PianoRoll } = window.SPCRoll;
   const $ = (id) => document.getElementById(id);
+  const VERSION = (document.querySelector('.version') || {}).textContent || '';
 
   const state = {
     ctx: null,
@@ -396,7 +397,7 @@
     };
 
     try {
-      const w = new Worker('js/scan-worker.js');
+      const w = new Worker('js/scan-worker.js?v=' + VERSION);
       w.onmessage = (e) => onData(e.data);
       w.onerror = (e) => {
         e.preventDefault();
@@ -711,7 +712,7 @@
 
     const loadBundled = async (name, label) => {
       try {
-        const res = await fetch('samples/' + name);
+        const res = await fetch('samples/' + name + '?v=' + VERSION);
         if (!res.ok) throw new Error(res.status);
         addBuffers([{ name, buffer: await res.arrayBuffer() }]);
       } catch (e) {
