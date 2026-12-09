@@ -23,8 +23,13 @@ node server.js
 
 ## SPC の入手先
 
-- [Zophar's Domain（Final Fantasy V）](https://www.zophar.net/music/nintendo-snes-spc/final-fantasy-v)
-- [SNESmusic.org（Final Fantasy V）](https://snesmusic.org/v2/profile.php?profile=set&selected=14286)
+- Zophar's Domain：[トップ](https://www.zophar.net/) ／ [Final Fantasy V](https://www.zophar.net/music/nintendo-snes-spc/final-fantasy-v)
+- SNESmusic.org：[トップ](https://snesmusic.org/v2/) ／ [Final Fantasy V](https://snesmusic.org/v2/profile.php?profile=set&selected=14286)
+
+## 共有と連絡先
+
+- 右上の「𝕏 共有」ボタンで、ページの URL とハッシュタグ（#spcWebPlayer #SNES #SPC）つきの投稿画面を X で開きます。曲を再生中なら曲名も入ります。投稿にはページの紹介画像（`og.png`）がカードとして表示されます。
+- ページ下に連絡先（メール、X、匿名フォーム）があります。
 
 ## 操作
 

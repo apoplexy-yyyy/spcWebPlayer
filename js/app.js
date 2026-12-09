@@ -763,7 +763,19 @@
     $('allOn').addEventListener('click', () => setAll(true));
     $('allOff').addEventListener('click', () => setAll(false));
     $('quietOff').addEventListener('click', () => setQuietOff(!state.quietOff));
+    const PAGE_URL = 'https://apoplexy-yyyy.github.io/spcWebPlayer/';
+    const shareUrl = () => PAGE_URL + (window.I18N.lang === 'en' ? '?lang=en' : '');
+    $('shareX').addEventListener('click', () => {
+      const song = state.index >= 0 ? $('title').textContent : '';
+      const text = (song ? t('♪ {title} を聴いています', { title: song }) + '\n' : '') +
+        'SPC Channel Player - ' + t('SPC ファイルをチャンネル別に ON/OFF して再生できる Web プレイヤー');
+      const q = Object.entries({ text, url: shareUrl(), hashtags: 'spcWebPlayer,SNES,SPC' })
+        .map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
+      window.open('https://x.com/intent/post?' + q, '_blank', 'noopener,noreferrer');
+    });
+    $('feedbackLink').href = 'https://docs.google.com/forms/d/e/1FAIpQLSc7MyyJaD1YJLHzS2oYbVgQaono_sFIBUAHIID68HomW41pHQ/viewform?usp=pp_url&entry.1060293604=' + encodeURIComponent(location.href);
     window.I18N.onChange(() => {
+      $('feedbackLink').href = 'https://docs.google.com/forms/d/e/1FAIpQLSc7MyyJaD1YJLHzS2oYbVgQaono_sFIBUAHIID68HomW41pHQ/viewform?usp=pp_url&entry.1060293604=' + encodeURIComponent(location.href);
       channelEls.forEach((c, i) => {
         c.el.querySelector('.soloBtn').title = `${t('ソロ')} (Shift+${i + 1})`;
         c.el.querySelector('.chVol').title = t('音量（ダブルクリックで 100% に戻す）');

@@ -19,6 +19,13 @@ body {
   color: var(--text);
 }
 header { padding: 24px 24px 8px; max-width: 960px; margin: 0 auto; }
+.headTools { display: flex; align-items: center; gap: 10px; }
+.btn.shareBtn { background: #000; color: #fff; border: 1px solid #3a3d4a; }
+footer { max-width: 960px; margin: 0 auto; padding: 0 24px 32px; }
+.contacts { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 18px; }
+.contacts a { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); text-decoration: none; font-size: 13px; }
+.contacts a:hover { color: var(--text); text-decoration: underline; }
+.contact-icon { display: inline-grid; place-items: center; width: 20px; height: 20px; border: 1px solid #59606d; border-radius: 50%; font-size: 12px; font-weight: 800; }
 header .headRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .langSeg .segBtn { min-width: 34px; }
 h1 { margin: 0; font-size: 24px; letter-spacing: .02em; }
@@ -135,7 +142,8 @@ main > *, .player > * { min-width: 0; }
 .ch .chVol { width: 100%; margin: 0; accent-color: var(--ch-color, var(--accent)); cursor: pointer; }
 .ch .chVolVal { font-size: 11px; color: var(--muted); margin-top: -6px; font-variant-numeric: tabular-nums; }
 .btn.toggleBtn.active { background: var(--solo); color: #3a2a05; }
-.drop .links { flex-basis: 100%; margin: 4px 0 0; font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: center; }
+.drop .links { flex-basis: 100%; margin: 4px 0 0; font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 18px; justify-content: center; align-items: center; }
+.drop .links .site { display: inline-flex; gap: 8px; align-items: center; color: var(--text); }
 .drop .links a { color: var(--accent); }
 .hint { margin: 0; font-size: 12px; color: var(--muted); }
 
