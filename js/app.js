@@ -709,15 +709,17 @@
       else if (e.dataTransfer.files.length) showError('.spc ファイルをドロップしてください');
     });
 
-    $('demo').addEventListener('click', async () => {
+    const loadBundled = async (name, label) => {
       try {
-        const res = await fetch('samples/test.spc');
+        const res = await fetch('samples/' + name);
         if (!res.ok) throw new Error(res.status);
-        addBuffers([{ name: 'test.spc', buffer: await res.arrayBuffer() }]);
+        addBuffers([{ name, buffer: await res.arrayBuffer() }]);
       } catch (e) {
-        showError('テスト曲を読み込めませんでした（ローカルサーバー経由で開いてください: node server.js）');
+        showError(label + 'を読み込めませんでした（ローカルサーバー経由で開いてください: node server.js）');
       }
-    });
+    };
+    $('sample').addEventListener('click', () => loadBundled('clash-of-rivals.spc', 'サンプル曲'));
+    $('demo').addEventListener('click', () => loadBundled('test.spc', 'テスト曲'));
 
     $('play').addEventListener('click', () => (state.playing ? pause() : play()));
     $('stop').addEventListener('click', stop);

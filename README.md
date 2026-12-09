@@ -9,7 +9,13 @@ SNES の SPC ファイルを、8 チャンネルを個別に ON/OFF しながら
 node server.js
 ```
 
-ブラウザで http://localhost:8080/ を開きます。`index.html` を直接開いても動きますが、その場合は「テスト曲を読み込む」ボタンだけ使えません。
+ブラウザで http://localhost:8080/ を開きます。`index.html` を直接開いても動きますが、その場合は「サンプル曲を読み込む」「テスト曲を読み込む」ボタンだけ使えません。
+
+## 同梱の曲
+
+- `samples/clash-of-rivals.spc`（サンプル曲）：8 チャンネルを使った戦闘曲風のオリジナル曲です。テンポ約 176 BPM、イントロ約 49 秒＋ループ約 49 秒。演奏プログラム・音色・楽譜はすべて `tools/make-sample-song.js` で一から作っていて、市販ゲームのデータは使っていません。
+  - ch1 リード（ブラス／ストリングス）、ch2・ch3 ブラスの和音、ch4 低音のストリングス、ch5 ベース、ch6 ギター、ch7 シンバル（ノイズ）、ch8 キックとスネア
+- `samples/test.spc`（テスト曲）：チャンネルの ON/OFF やループの確認用の短い曲です（`tools/make-test-spc.js`）
 
 ## 操作
 
@@ -64,6 +70,7 @@ SPC は途中から再生できない形式です。そこで曲を読み込む�
 | `js/scan-worker.js` | `scan.js` を裏で動かす Web Worker |
 | `js/viz.js` | FFT とスペクトログラムの描画 |
 | `js/app.js` | UI、Web Audio への出力、シーク |
+| `tools/make-sample-song.js` | サンプル曲 `samples/clash-of-rivals.spc` を生成（BRR エンコーダー、音色の合成、譜面、演奏プログラム） |
 | `tools/make-test-spc.js` | テスト用の `samples/test.spc` を生成 |
 | `tools/render-wav.js` | SPC を WAV に書き出す（`node tools/render-wav.js in.spc out.wav 秒数 ミュートマスク16進`） |
 
