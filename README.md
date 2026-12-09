@@ -1,6 +1,6 @@
 # SPC Channel Player
 
-SNES の SPC ファイルを、8 チャンネルを個別に ON/OFF しながら再生できる Web プレイヤーです。
+SNES の SPC ファイルを、チャンネル別に ON/OFF や音量を変えながら再生できる Web プレイヤーです。
 外部ライブラリは使っておらず、SPC700 CPU と S-DSP のエミュレータを JavaScript で実装しています。
 
 ## 起動
@@ -17,11 +17,18 @@ node server.js
   - ch1 リード（ブラス／ストリングス）、ch2 3 オクターブにわたる 16 分音符のアルペジオとブラスの和音、ch3 ブラスの和音、ch4 低音のストリングス、ch5 ベース、ch6 ギター、ch7 シンバル（ノイズ）、ch8 キックとスネア
 - `samples/test.spc`：チャンネルの ON/OFF やループの確認用の短い曲です（`tools/make-test-spc.js`。ファイルをドロップして使います）
 
+## SPC の入手先
+
+- [Zophar's Domain（Final Fantasy V）](https://www.zophar.net/music/nintendo-snes-spc/final-fantasy-v)
+- [SNESmusic.org（Final Fantasy V）](https://snesmusic.org/v2/profile.php?profile=set&selected=14286)
+
 ## 操作
 
 - SPC ファイルをドロップする（複数ファイルを入れるとプレイリストになります）
 - チャンネルのボタンをクリック、または `1`〜`8` キー：ON/OFF の切り替え
 - `S` ボタン、または `Shift`+`1`〜`8`：ソロ（もう一度押すと全チャンネル ON に戻る）
+- 各チャンネルのスライダー：そのチャンネルの音量（0〜200%、ダブルクリックで 100% に戻る）
+- 「OFF を小さく鳴らす」：OFF のチャンネルを消さずに 20% の音量で鳴らす（もう一度押すと元に戻る）
 - `0`：全チャンネル ON ／ `Space`：再生・一時停止
 - ループ
   - ゲームと同じループ：止まらずにループし続ける（初期設定）

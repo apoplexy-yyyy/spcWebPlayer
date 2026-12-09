@@ -141,6 +141,7 @@
         [ram[0xFD], ram[0xFE], ram[0xFF]]
       );
       const mute = this.dsp ? this.dsp.muteMask : 0;
+      if (this.dsp) dsp.gain.set(this.dsp.gain);
       this.smp = smp;
       this.dsp = dsp;
       dsp.muteMask = mute;
@@ -149,6 +150,7 @@
     }
 
     setMuteMask(mask) { this.dsp.muteMask = mask & 0xFF; }
+    setGains(gains) { this.dsp.gain.set(gains); }
 
     // Fill two Float32 arrays with `count` samples at 32 kHz (pass null to discard output)
     renderFloat(left, right, count, offset = 0) {

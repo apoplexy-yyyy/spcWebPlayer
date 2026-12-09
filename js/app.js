@@ -14,6 +14,8 @@
     emu: null,
     playing: false,
     enabled: [true, true, true, true, true, true, true, true],
+    chVol: [100, 100, 100, 100, 100, 100, 100, 100], // per-channel volume (%)
+    quietOff: false, // play OFF channels quietly instead of silencing them
     playlist: [], // { name, buffer }
     index: -1,
     // playback position tracking
@@ -48,8 +50,21 @@
         `<button class="soloBtn" title="ソロ (Shift+${i + 1})">S</button>` +
         `<div class="num">${i + 1}</div>` +
         `<div class="meter"><i></i></div>` +
-        `<button class="toggle" title="ON/OFF (${i + 1})">ON</button>`;
+        `<button class="toggle" title="ON/OFF (${i + 1})">ON</button>` +
+        `<input class="chVol" type="range" min="0" max="200" step="5" value="100" title="音量（ダブルクリックで 100% に戻す）">` +
+        `<div class="chVolVal">100%</div>`;
       el.querySelector('.toggle').addEventListener('click', () => toggleChannel(i));
+      const vol = el.querySelector('.chVol');
+      const volVal = el.querySelector('.chVolVal');
+      const setVol = (v) => {
+        state.chVol[i] = v;
+        vol.value = v;
+        volVal.textContent = v + '%';
+        setMuteFromEnabled();
+      };
+      vol.addEventListener('input', () => setVol(Number(vol.value)));
+      vol.addEventListener('dblclick', () => setVol(100));
+      vol.addEventListener('keydown', (e) => { if (e.key.startsWith('Arrow')) e.stopPropagation(); });
       el.querySelector('.meter').addEventListener('click', () => toggleChannel(i));
       el.querySelector('.soloBtn').addEventListener('click', () => soloChannel(i));
       box.appendChild(el);
@@ -62,10 +77,29 @@
     updateChannelUI();
   }
 
+  const QUIET_GAIN = 0.2; // level of OFF channels while "OFF を小さく鳴らす" is on
+
   function setMuteFromEnabled() {
     let mask = 0;
-    state.enabled.forEach((on, i) => { if (!on) mask |= 1 << i; });
-    if (state.emu) state.emu.setMuteMask(mask);
+    const gains = state.chVol.map((v, i) => {
+      const g = v / 100;
+      if (state.enabled[i]) return g;
+      if (state.quietOff) return g * QUIET_GAIN;
+      mask |= 1 << i;
+      return 0;
+    });
+    if (state.emu) {
+      state.emu.setGains(gains);
+      state.emu.setMuteMask(mask);
+    }
+  }
+
+  function setQuietOff(on) {
+    state.quietOff = on;
+    const b = $('quietOff');
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    setMuteFromEnabled();
   }
 
   function updateChannelUI() {
@@ -727,6 +761,7 @@
     $('next').addEventListener('click', () => selectTrack(state.index + 1, state.playing));
     $('allOn').addEventListener('click', () => setAll(true));
     $('allOff').addEventListener('click', () => setAll(false));
+    $('quietOff').addEventListener('click', () => setQuietOff(!state.quietOff));
     $('volume').addEventListener('input', (e) => {
       if (state.gain) state.gain.gain.value = e.target.value / 100;
     });

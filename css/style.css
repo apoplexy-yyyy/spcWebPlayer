@@ -130,6 +130,11 @@ main > *, .player > * { min-width: 0; }
   border: 0; cursor: pointer; font-size: 11px; font-weight: 700; background: #3a3d4a; color: var(--muted);
 }
 .ch.solo .soloBtn { background: var(--solo); color: #3a2a05; }
+.ch .chVol { width: 100%; margin: 0; accent-color: var(--ch-color, var(--accent)); cursor: pointer; }
+.ch .chVolVal { font-size: 11px; color: var(--muted); margin-top: -6px; font-variant-numeric: tabular-nums; }
+.btn.toggleBtn.active { background: var(--solo); color: #3a2a05; }
+.drop .links { flex-basis: 100%; margin: 4px 0 0; font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: center; }
+.drop .links a { color: var(--accent); }
 .hint { margin: 0; font-size: 12px; color: var(--muted); }
 
 .playlist { background: var(--panel); border-radius: 14px; padding: 16px 20px; }

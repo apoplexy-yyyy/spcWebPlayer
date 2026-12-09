@@ -4,12 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SPC Channel Player</title>
-  <link rel="stylesheet" href="css/style.css?v=1.1.3">
+  <link rel="stylesheet" href="css/style.css?v=1.2.0">
 </head>
 <body>
   <header>
-    <h1>SPC Channel Player <span class="version">v1.1.3</span></h1>
-    <p class="sub">SPC ファイルを 8 チャンネル個別に ON/OFF して再生</p>
+    <h1>SPC Channel Player <span class="version">v1.2.0</span></h1>
+    <p class="sub">SPC ファイルをチャンネル別に ON/OFF して再生</p>
   </header>
 
   <main>
@@ -20,6 +20,10 @@
         <input id="file" type="file" accept=".spc" multiple hidden>
       </label>
       <button id="demo" class="btn ghost" type="button">テスト曲を読み込む</button>
+      <p class="links">SPC の入手先：
+        <a href="https://www.zophar.net/music/nintendo-snes-spc/final-fantasy-v" target="_blank" rel="noopener">Zophar's Domain（Final Fantasy V）</a>
+        <a href="https://snesmusic.org/v2/profile.php?profile=set&amp;selected=14286" target="_blank" rel="noopener">SNESmusic.org（Final Fantasy V）</a>
+      </p>
     </section>
 
     <section class="player">
@@ -120,10 +124,11 @@
         <div class="ch-actions">
           <button id="allOn" class="btn small">全て ON</button>
           <button id="allOff" class="btn small ghost">全て OFF</button>
+          <button id="quietOff" class="btn small ghost toggleBtn" type="button" aria-pressed="false" title="OFF のチャンネルを消さずに、20% の音量で鳴らします">OFF を小さく鳴らす</button>
         </div>
       </div>
       <div id="channels" class="channels"></div>
-      <p class="hint">クリックで ON/OFF ・ S でソロ ・ キーボード: 1〜8 で切替、Shift+1〜8 でソロ、0 で全て ON、Space で再生/一時停止、← → で 5 秒シーク</p>
+      <p class="hint">クリックで ON/OFF ・ S でソロ ・ スライダーで音量（ダブルクリックで 100%）・ キーボード: 1〜8 で切替、Shift+1〜8 でソロ、0 で全て ON、Space で再生/一時停止、← → で 5 秒シーク</p>
     </section>
 
     <section id="playlistBox" class="playlist" hidden>
@@ -134,12 +139,12 @@
     <p id="error" class="error" hidden></p>
   </main>
 
-  <script src="js/smp.js?v=1.1.3"></script>
-  <script src="js/dsp.js?v=1.1.3"></script>
-  <script src="js/spc.js?v=1.1.3"></script>
-  <script src="js/scan.js?v=1.1.3"></script>
-  <script src="js/viz.js?v=1.1.3"></script>
-  <script src="js/roll.js?v=1.1.3"></script>
-  <script src="js/app.js?v=1.1.3"></script>
+  <script src="js/smp.js?v=1.2.0"></script>
+  <script src="js/dsp.js?v=1.2.0"></script>
+  <script src="js/spc.js?v=1.2.0"></script>
+  <script src="js/scan.js?v=1.2.0"></script>
+  <script src="js/viz.js?v=1.2.0"></script>
+  <script src="js/roll.js?v=1.2.0"></script>
+  <script src="js/app.js?v=1.2.0"></script>
 </body>
 </html>

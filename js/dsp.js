@@ -87,6 +87,7 @@
       this.voices = [];
       for (let i = 0; i < 8; i++) this.voices.push(new Voice(i));
       this.muteMask = 0;
+      this.gain = new Float32Array(8).fill(1); // per-voice output gain (applied after voice volume)
       this.echoHistL = new Int32Array(8);
       this.echoHistR = new Int32Array(8);
       // Per-voice output history (pre-volume, pre-mute) for visualization
@@ -342,11 +343,13 @@
         prevOut = output;
         this.viz[i][vp] = output;
 
-        if (this.muteMask & v.bit) {
+        const g = this.gain[i];
+        if ((this.muteMask & v.bit) || g <= 0) {
           v.level = 0;
         } else {
-          const l = (output * s8(regs[base | 0])) >> 7;
-          const r = (output * s8(regs[base | 1])) >> 7;
+          let l = (output * s8(regs[base | 0])) >> 7;
+          let r = (output * s8(regs[base | 1])) >> 7;
+          if (g !== 1) { l = (l * g) | 0; r = (r * g) | 0; }
           mainL = clamp16(mainL + l);
           mainR = clamp16(mainR + r);
           if (eon & v.bit) {
