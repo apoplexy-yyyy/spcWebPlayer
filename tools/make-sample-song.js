@@ -197,10 +197,10 @@ const CH_A = ['Dm', 'Dm', 'Bb', 'C', 'Dm', 'Dm', 'Gm', 'A', 'Dm', 'F', 'Bb', 'C'
 
 const sections = [
   { name: 'intro1', chords: ['Dm', 'Dm', 'Dm', 'Dm'], riff: [[50, 0], [50, 1], [50, 0], [50, 1]],
-    drums: ['quarter', 'quarter', 'beat', 'beat'], fill: true, noPad: true, arp: [2, 3] },
+    drums: ['quarter', 'quarter', 'beat', 'beat'], fill: true, noPad: true, arp: true },
   { name: 'intro2', chords: ['Dm', 'Bb', 'C', 'A'],
     lead: ['d5:3 d5:3 f5:2 a5:8', 'bb5:3 a5:3 f5:2 d5:8', 'e5:3 g5:3 c6:2 g5:8', 'a5:3 g5:3 e5:2 c#5:8'],
-    harm: 'fanfare', bass: 'drive', gtr: 'chug', drums: 'beat', fill: true },
+    harm: 'fanfare', bass: 'drive', gtr: 'chug', drums: 'beat', arp: true, fill: true },
   { name: 'A', chords: CH_A, lead: MEL_A, arp: [8, 9, 10, 11, 12, 13, 14, 15], harm: 'pulse', bass: 'drive', gtr: 'chug', drums: 'beat', fill: true, crash4: true },
   { name: 'B', chords: ['Bb', 'C', 'Am', 'Dm', 'Bb', 'C', 'F', 'A', 'Gm', 'Gm', 'C', 'C'], leadInst: 'strings',
     lead: ['d5:8 f5:8', 'e5:8 g5:8', 'e5:12 c5:4', 'd5:12 r:4', 'f5:8 bb5:8', 'a5:8 g5:4 e5:4', 'f5:8 a5:8', 'c#5:8 r:8',
