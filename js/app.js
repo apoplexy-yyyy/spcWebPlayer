@@ -718,8 +718,7 @@
         showError(label + 'を読み込めませんでした（ローカルサーバー経由で開いてください: node server.js）');
       }
     };
-    $('sample').addEventListener('click', () => loadBundled('clash-of-rivals.spc', 'サンプル曲'));
-    $('demo').addEventListener('click', () => loadBundled('test.spc', 'テスト曲'));
+    $('demo').addEventListener('click', () => loadBundled('clash-of-rivals.spc', 'テスト曲'));
 
     $('play').addEventListener('click', () => (state.playing ? pause() : play()));
     $('stop').addEventListener('click', stop);
