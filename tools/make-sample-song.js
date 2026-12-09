@@ -187,10 +187,11 @@ const inRange = (pc, lo, hi) => { for (let n = lo; n <= hi; n++) if (n % 12 === 
 
 // ---------------------------------------------------------------- the song (original material)
 const MEL_A = [
-  'a4:4 d5:4 e5:2 f5:2 e5:2 d5:2', 'c5:2 d5:2 a4:12', 'bb4:4 d5:4 f5:4 g5:2 f5:2', 'e5:6 d5:2 c5:4 e5:4',
-  'f5:4 a5:4 g5:2 f5:2 e5:2 f5:2', 'd5:12 r:2 d5:1 e5:1', 'f5:4 g5:4 bb5:4 a5:2 g5:2', 'a5:12 e5:2 c#5:2',
-  'd5:4 f5:2 a5:6 g5:2 f5:2', 'c6:6 a5:2 f5:4 c5:4', 'd5:4 f5:4 bb5:6 a5:2', 'g5:4 e5:4 c5:4 g5:4',
-  'bb5:6 a5:2 g5:4 d5:4', 'f5:6 g5:2 f5:2 e5:2 d5:2 f5:2', 'e5:8 c#5:4 a4:4', 'e5:2 f5:2 g5:2 a5:2 bb5:2 a5:2 g5:2 e5:2',
+  // phrase ends rest so the arpeggio and harmony come through
+  'a4:4 d5:4 e5:2 f5:2 e5:2 d5:2', 'c5:2 d5:2 a4:8 r:4', 'bb4:4 d5:4 f5:4 g5:2 f5:2', 'e5:6 d5:2 c5:4 r:4',
+  'f5:4 a5:4 g5:2 f5:2 e5:2 f5:2', 'd5:8 r:6 d5:1 e5:1', 'f5:4 g5:4 bb5:4 a5:2 g5:2', 'a5:8 r:4 e5:2 c#5:2',
+  'd5:4 f5:2 a5:6 g5:2 f5:2', 'c6:6 a5:2 f5:4 r:4', 'd5:4 f5:4 bb5:6 a5:2', 'g5:8 r:8',
+  'r:16', 'r:12 d5:2 f5:2', 'e5:8 c#5:4 r:4', 'r:8 bb5:2 a5:2 g5:2 e5:2',
 ];
 const CH_A = ['Dm', 'Dm', 'Bb', 'C', 'Dm', 'Dm', 'Gm', 'A', 'Dm', 'F', 'Bb', 'C', 'Gm', 'Bb', 'A', 'A'];
 
@@ -202,18 +203,18 @@ const sections = [
     harm: 'fanfare', bass: 'drive', gtr: 'chug', drums: 'beat', fill: true },
   { name: 'A', chords: CH_A, lead: MEL_A, arp: [8, 9, 10, 11, 12, 13, 14, 15], harm: 'pulse', bass: 'drive', gtr: 'chug', drums: 'beat', fill: true, crash4: true },
   { name: 'B', chords: ['Bb', 'C', 'Am', 'Dm', 'Bb', 'C', 'F', 'A', 'Gm', 'Gm', 'C', 'C'], leadInst: 'strings',
-    lead: ['d5:8 f5:8', 'e5:8 g5:8', 'e5:12 c5:4', 'd5:16', 'f5:8 bb5:8', 'a5:8 g5:4 e5:4', 'f5:8 a5:8', 'c#5:8 e5:8',
-      'd5:8 g5:8', 'bb5:12 a5:4', 'g5:16', '@brass g4:1 a4:1 bb4:1 c5:1 d5:1 e5:1 f5:1 g5:1 a5:2 bb5:2 a5:2 g5:2'],
+    lead: ['d5:8 f5:8', 'e5:8 g5:8', 'e5:12 c5:4', 'd5:12 r:4', 'f5:8 bb5:8', 'a5:8 g5:4 e5:4', 'f5:8 a5:8', 'c#5:8 r:8',
+      'r:16', 'r:8 bb5:4 a5:4', 'g5:12 r:4', '@brass g4:1 a4:1 bb4:1 c5:1 d5:1 e5:1 f5:1 g5:1 a5:2 bb5:2 a5:2 g5:2'],
     harm: 'pad', bass: 'drive', gtr: 'quarter', drums: 'light', arp: true, fill: true, fillEnd: 'kick', vel: 0.85, crash4: true },
   // ---- loop starts here
   { name: 'C', loopStart: true, chords: ['F', 'C', 'Dm', 'Bb', 'F', 'C', 'Bb', 'C', 'F', 'Am', 'Dm', 'Bb', 'Gm', 'C', 'A', 'A'],
-    lead: ['c5:2 f5:2 a5:8 g5:2 f5:2', 'g5:6 e5:2 c5:8', 'd5:2 f5:2 a5:6 bb5:2 a5:4', 'f5:10 d5:2 f5:2 g5:2',
-      'a5:4 c6:4 a5:4 f5:4', 'g5:8 e5:4 g5:4', 'f5:4 d5:4 bb4:4 d5:4', 'c5:8 e5:4 g5:4',
-      'a5:2 g5:2 f5:2 a5:2 c6:8', 'e5:2 d5:2 c5:2 e5:2 a5:8', 'f5:4 e5:2 d5:2 a5:4 f5:4', 'bb5:8 a5:4 f5:4',
-      'g5:4 bb5:4 d6:4 c6:2 bb5:2', 'c6:8 g5:4 e5:4', 'a5:4 g5:2 f5:2 e5:4 c#5:4', 'e5:16'],
+    lead: ['c5:2 f5:2 a5:8 g5:2 f5:2', 'g5:6 e5:2 c5:4 r:4', 'd5:2 f5:2 a5:6 bb5:2 a5:4', 'f5:8 r:8',
+      'a5:4 c6:4 a5:4 f5:4', 'g5:8 e5:4 r:4', 'f5:4 d5:4 bb4:4 d5:4', 'c5:8 r:8',
+      'r:16', 'r:8 e5:2 d5:2 c5:2 e5:2', 'f5:4 e5:2 d5:2 a5:4 f5:4', 'bb5:8 r:8',
+      'g5:4 bb5:4 d6:4 c6:2 bb5:2', 'c6:8 g5:4 e5:4', 'a5:4 g5:2 f5:2 e5:4 c#5:4', 'e5:8 r:8'],
     harm: 'stab', bass: 'gallop', gtr: 'arp', drums: 'drive', arp: true, fill: true, crash4: true },
   { name: 'D', chords: ['Gm', 'Dm', 'Bb', 'A', 'Gm', 'Dm', 'Eb', 'A'],
-    lead: ['g5:8 bb5:4 a5:4', 'f5:12 d5:4', 'd5:4 f5:4 bb5:8', 'a5:16', 'bb5:8 d6:4 c6:4', 'a5:12 f5:4', 'g5:8 bb5:4 g5:4', 'a5:8 c#6:4 e6:4'],
+    lead: ['g5:8 bb5:4 a5:4', 'f5:12 r:4', 'd5:4 f5:4 bb5:8', 'a5:8 r:8', 'bb5:8 d6:4 c6:4', 'a5:12 r:4', 'r:8 bb5:4 g5:4', 'a5:8 c#6:4 e6:4'],
     harm: 'pad', bass: 'half', gtr: 'sustain', drums: 'half', fill: true, vel: 0.9, crash4: true },
   { name: 'A2', chords: CH_A.slice(0, 8), lead: MEL_A.slice(0, 8), arp: [4, 5, 6, 7], harm: 'pulse', bass: 'drive', gtr: 'chug', drums: 'beat', fill: true, crash4: true },
   { name: 'turn', chords: ['Dm', 'Dm', 'Bb', 'C'], riff: [[50, 0], [50, 1], [46, 0], [48, 1]], harm: 'stab', drums: 'beat', arp: true, fill: true },
@@ -245,7 +246,7 @@ const DRUMS = {
   half: { 0: 'kick', 8: 'snare', 11: 'kick' },
 };
 // voice -> base volume L/R
-const PAN = [[0x48, 0x48], [0x36, 0x22], [0x22, 0x36], [0x20, 0x2C], [0x50, 0x50], [0x34, 0x24], [0x1C, 0x24], [0x58, 0x58]];
+const PAN = [[0x48, 0x48], [0x50, 0x34], [0x22, 0x36], [0x20, 0x2C], [0x50, 0x50], [0x34, 0x24], [0x1C, 0x24], [0x58, 0x58]];
 const GAP = { pluck: 1, brass: 1, strings: 0, bass: 1, guitar: 3, kick: 0, snare: 0, crash: 0 };
 
 // ---------------------------------------------------------------- build note list
@@ -280,7 +281,7 @@ for (const sec of sections) {
       const period = 2 * (tones.length - 1);
       for (let p = 0; p < 16; p++, arpPhase++) {
         const k = arpPhase % period;
-        add({ v: 1, t: t0 + p * TPS, dur: TPS, midi: tones[k < tones.length ? k : period - k], inst: 'pluck', vel: vel * 0.8 });
+        add({ v: 1, t: t0 + p * TPS, dur: TPS, midi: tones[k < tones.length ? k : period - k], inst: 'pluck', vel });
       }
     }
     // harmony (v1, v2)
