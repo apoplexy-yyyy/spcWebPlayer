@@ -201,22 +201,22 @@ const sections = [
   { name: 'intro2', chords: ['Dm', 'Bb', 'C', 'A'],
     lead: ['d5:3 d5:3 f5:2 a5:8', 'bb5:3 a5:3 f5:2 d5:8', 'e5:3 g5:3 c6:2 g5:8', 'a5:3 g5:3 e5:2 c#5:8'],
     harm: 'fanfare', bass: 'drive', gtr: 'chug', drums: 'beat', arp: true, fill: true },
-  { name: 'A', chords: CH_A, lead: MEL_A, arp: [8, 9, 10, 11, 12, 13, 14, 15], harm: 'pulse', bass: 'drive', gtr: 'chug', drums: 'beat', fill: true, crash4: true },
+  { name: 'A', chords: CH_A, lead: MEL_A, arp: [8, 9, 10, 11, 12, 13, 14, 15], arpSkip: true, kime: [7], harm: 'pulse', bass: 'drive', gtr: 'chug', drums: 'beat', fill: true, crash4: true },
   { name: 'B', chords: ['Bb', 'C', 'Am', 'Dm', 'Bb', 'C', 'F', 'A', 'Gm', 'Gm', 'C', 'C'], leadInst: 'strings',
     lead: ['d5:8 f5:8', 'e5:8 g5:8', 'e5:12 c5:4', 'd5:12 r:4', 'f5:8 bb5:8', 'a5:8 g5:4 e5:4', 'f5:8 a5:8', 'c#5:8 r:8',
       'r:16', 'r:8 bb5:4 a5:4', 'g5:12 r:4', '@brass g4:1 a4:1 bb4:1 c5:1 d5:1 e5:1 f5:1 g5:1 a5:2 bb5:2 a5:2 g5:2'],
-    harm: 'pad', bass: 'drive', gtr: 'quarter', drums: 'light', arp: true, fill: true, fillEnd: 'kick', vel: 0.85, crash4: true },
+    harm: 'pad', bass: 'drive', gtr: 'quarter', drums: 'light', arp: true, kime: [7], fill: true, fillEnd: 'kick', vel: 0.85, crash4: true },
   // ---- loop starts here
   { name: 'C', loopStart: true, chords: ['F', 'C', 'Dm', 'Bb', 'F', 'C', 'Bb', 'C', 'F', 'Am', 'Dm', 'Bb', 'Gm', 'C', 'A', 'A'],
     lead: ['c5:2 f5:2 a5:8 g5:2 f5:2', 'g5:6 e5:2 c5:4 r:4', 'd5:2 f5:2 a5:6 bb5:2 a5:4', 'f5:8 r:8',
       'a5:4 c6:4 a5:4 f5:4', 'g5:8 e5:4 r:4', 'f5:4 d5:4 bb4:4 d5:4', 'c5:8 r:8',
       'r:16', 'r:8 e5:2 d5:2 c5:2 e5:2', 'f5:4 e5:2 d5:2 a5:4 f5:4', 'bb5:8 r:8',
       'g5:4 bb5:4 d6:4 c6:2 bb5:2', 'c6:8 g5:4 e5:4', 'a5:4 g5:2 f5:2 e5:4 c#5:4', 'e5:8 r:8'],
-    harm: 'stab', bass: 'gallop', gtr: 'arp', drums: 'drive', arp: true, fill: true, crash4: true },
+    harm: 'stab', bass: 'gallop', gtr: 'arp', drums: 'drive', arp: true, arpSkip: true, kime: [7, 13], fill: true, crash4: true },
   { name: 'D', chords: ['Gm', 'Dm', 'Bb', 'A', 'Gm', 'Dm', 'Eb', 'A'],
     lead: ['g5:8 bb5:4 a5:4', 'f5:12 r:4', 'd5:4 f5:4 bb5:8', 'a5:8 r:8', 'bb5:8 d6:4 c6:4', 'a5:12 r:4', 'r:8 bb5:4 g5:4', 'a5:8 c#6:4 e6:4'],
     harm: 'pad', bass: 'half', gtr: 'sustain', drums: 'half', fill: true, vel: 0.9, crash4: true },
-  { name: 'A2', chords: CH_A.slice(0, 8), lead: MEL_A.slice(0, 8), arp: [4, 5, 6, 7], harm: 'pulse', bass: 'drive', gtr: 'chug', drums: 'beat', fill: true, crash4: true },
+  { name: 'A2', chords: CH_A.slice(0, 8), lead: MEL_A.slice(0, 8), arp: [4, 5, 6, 7], kime: [3], harm: 'pulse', bass: 'drive', gtr: 'chug', drums: 'beat', fill: true, crash4: true },
   { name: 'turn', chords: ['Dm', 'Dm', 'Bb', 'C'], riff: [[50, 0], [50, 1], [46, 0], [48, 1]], harm: 'stab', drums: 'beat', arp: true, fill: true },
 ];
 
@@ -227,6 +227,9 @@ const HARM = {
   stab: [[0, 3], [3, 3], [6, 4], [10, 2], [12, 4]],
   pad: [[0, 16]],
 };
+// "kime": the rhythm section hits these syncopated accents together
+const KIME = [[0, 3], [3, 3], [6, 4], [10, 2], [12, 4]];
+const KIME_DRUMS = { 0: 'kick', 3: 'kick', 6: 'kick', 10: 'kick', 12: 'snare', 14: 'snare', 15: 'snare' };
 const BASS = {
   drive: [[0, 2, 0], [2, 2, 0], [4, 2, 12], [6, 2, 0], [8, 2, 0], [10, 2, 0], [12, 2, 12], [14, 2, 7]],
   gallop: [[0, 2, 0], [2, 1, 0], [3, 1, 0], [4, 2, 12], [6, 1, 0], [7, 1, 0], [8, 2, 0], [10, 1, 0], [11, 1, 0], [12, 2, 12], [14, 2, 7]],
@@ -264,6 +267,7 @@ for (const sec of sections) {
     const t0 = (bar + bi) * BAR;
     const ch = chordOf(cname);
     const lastBar = bi === sec.chords.length - 1;
+    const kime = !!(sec.kime && sec.kime.includes(bi));
     // lead (v0)
     if (sec.lead) {
       let pos = 0;
@@ -281,6 +285,7 @@ for (const sec of sections) {
       const period = 2 * (tones.length - 1);
       for (let p = 0; p < 16; p++, arpPhase++) {
         const k = arpPhase % period;
+        if (sec.arpSkip && bi % 2 === 1 && p % 4 === 3) continue; // galloping variation
         add({ v: 1, t: t0 + p * TPS, dur: TPS, midi: tones[k < tones.length ? k : period - k], inst: 'pluck', vel });
       }
     }
@@ -301,8 +306,14 @@ for (const sec of sections) {
       harmPrev[0] = h1; harmPrev[1] = h2;
       const inst = sec.harm === 'pad' ? 'strings' : 'brass';
       for (const [p, l] of HARM[sec.harm]) {
-        if (!arp) add({ v: 1, t: t0 + p * TPS, dur: l * TPS, midi: h1, inst, vel: vel * 0.9, legato: inst === 'strings' });
-        add({ v: 2, t: t0 + p * TPS, dur: l * TPS, midi: h2, inst, vel: vel * 0.9, legato: inst === 'strings' });
+        if (!arp && !kime) add({ v: 1, t: t0 + p * TPS, dur: l * TPS, midi: h1, inst, vel: vel * 0.9, legato: inst === 'strings' });
+        if (!kime) add({ v: 2, t: t0 + p * TPS, dur: l * TPS, midi: h2, inst, vel: vel * 0.9, legato: inst === 'strings' });
+      }
+      if (kime) {
+        for (const [p, l] of KIME) {
+          if (!arp) add({ v: 1, t: t0 + p * TPS, dur: l * TPS, midi: h1, inst: 'brass', vel });
+          add({ v: 2, t: t0 + p * TPS, dur: l * TPS, midi: h2, inst: 'brass', vel });
+        }
       }
     }
     // low strings (v3): chord third, sustained
@@ -314,6 +325,12 @@ for (const sec of sections) {
         add({ v: 5, t: t0 + i * 2 * TPS, dur: 2 * TPS, midi: base + iv, inst: 'guitar', vel });
         add({ v: 4, t: t0 + i * 2 * TPS, dur: 2 * TPS, midi: base - 12 + iv, inst: 'bass', vel });
       });
+    } else if (kime) {
+      const broot = inRange(ch.root, 26, 37), groot = inRange(ch.root, 40, 51);
+      KIME.forEach(([p, l], i) => {
+        add({ v: 4, t: t0 + p * TPS, dur: l * TPS, midi: broot + (i === 4 ? 12 : 0), inst: 'bass', vel });
+        add({ v: 5, t: t0 + p * TPS, dur: l * TPS, midi: groot + (i % 2 ? 7 : 0), inst: 'guitar', vel });
+      });
     } else {
       const broot = inRange(ch.root, 26, 37), groot = inRange(ch.root, 40, 51);
       for (const [p, l, iv] of BASS[sec.bass]) add({ v: 4, t: t0 + p * TPS, dur: l * TPS, midi: broot + iv, inst: 'bass', vel });
@@ -322,9 +339,14 @@ for (const sec of sections) {
     // cymbal (v6)
     if (bi === 0 || (sec.crash4 && bi % 4 === 0)) add({ v: 6, t: t0, dur: BAR, midi: null, inst: 'crash', vel: 1, oneShot: true });
     // drums (v7)
-    const pat = DRUMS[Array.isArray(sec.drums) ? sec.drums[bi] : sec.drums];
+    const pat = { ...(kime ? KIME_DRUMS : DRUMS[Array.isArray(sec.drums) ? sec.drums[bi] : sec.drums]) };
+    const accent = {};
+    if (!kime && !lastBar && sec.drums !== 'half' && !Array.isArray(sec.drums)) {
+      if (bi % 2 === 1 && !pat[7] && !pat[6]) pat[7] = 'kick';                       // push into beat 3
+      if (bi % 4 === 3) { pat[14] = 'snare'; pat[15] = 'snare'; accent[14] = 0.7; accent[15] = 0.85; } // small fill
+    }
     for (let p = 0; p < 16; p++) {
-      let d = pat[p], dv = vel;
+      let d = pat[p], dv = vel * (accent[p] || 1);
       if (sec.fill && lastBar && p >= 8) { d = p === 15 && sec.fillEnd ? sec.fillEnd : 'snare'; dv = vel * (0.6 + 0.4 * (p - 8) / 7); }
       if (d) add({ v: 7, t: t0 + p * TPS, dur: TPS, midi: null, inst: d, vel: dv, oneShot: true });
     }
