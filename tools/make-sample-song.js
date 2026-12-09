@@ -128,6 +128,12 @@ function defInst(name, pcm, loopBlock, adsr1, adsr2) {
   for (let i = 0; i < a.length; i++) a[i] = Math.tanh(a[i] * 3.2);
   defInst('guitar', normalize(a, 0.8), 0, 0xBF, 0xCC);
 }
+// Pluck: bright 25% pulse with a quick decay, for wide arpeggios.
+{
+  const parts = [];
+  for (let h = 1; h <= 14; h++) parts.push([h, Math.sin((Math.PI * h) / 4) / h, -Math.PI / 2]);
+  defInst('pluck', normalize(additive(64, 1, parts), 0.85), 0, 0xFF, 0x70);
+}
 // Kick (16 kHz one-shot): pitch-swept sine.
 {
   const n = 4800, a = new Float32Array(n);
@@ -190,27 +196,27 @@ const CH_A = ['Dm', 'Dm', 'Bb', 'C', 'Dm', 'Dm', 'Gm', 'A', 'Dm', 'F', 'Bb', 'C'
 
 const sections = [
   { name: 'intro1', chords: ['Dm', 'Dm', 'Dm', 'Dm'], riff: [[50, 0], [50, 1], [50, 0], [50, 1]],
-    drums: ['quarter', 'quarter', 'beat', 'beat'], fill: true, noPad: true },
+    drums: ['quarter', 'quarter', 'beat', 'beat'], fill: true, noPad: true, arp: [2, 3] },
   { name: 'intro2', chords: ['Dm', 'Bb', 'C', 'A'],
     lead: ['d5:3 d5:3 f5:2 a5:8', 'bb5:3 a5:3 f5:2 d5:8', 'e5:3 g5:3 c6:2 g5:8', 'a5:3 g5:3 e5:2 c#5:8'],
     harm: 'fanfare', bass: 'drive', gtr: 'chug', drums: 'beat', fill: true },
-  { name: 'A', chords: CH_A, lead: MEL_A, harm: 'pulse', bass: 'drive', gtr: 'chug', drums: 'beat', fill: true, crash4: true },
+  { name: 'A', chords: CH_A, lead: MEL_A, arp: [8, 9, 10, 11, 12, 13, 14, 15], harm: 'pulse', bass: 'drive', gtr: 'chug', drums: 'beat', fill: true, crash4: true },
   { name: 'B', chords: ['Bb', 'C', 'Am', 'Dm', 'Bb', 'C', 'F', 'A', 'Gm', 'Gm', 'C', 'C'], leadInst: 'strings',
     lead: ['d5:8 f5:8', 'e5:8 g5:8', 'e5:12 c5:4', 'd5:16', 'f5:8 bb5:8', 'a5:8 g5:4 e5:4', 'f5:8 a5:8', 'c#5:8 e5:8',
       'd5:8 g5:8', 'bb5:12 a5:4', 'g5:16', '@brass g4:1 a4:1 bb4:1 c5:1 d5:1 e5:1 f5:1 g5:1 a5:2 bb5:2 a5:2 g5:2'],
-    harm: 'pad', bass: 'drive', gtr: 'quarter', drums: 'light', fill: true, fillEnd: 'kick', vel: 0.85, crash4: true },
+    harm: 'pad', bass: 'drive', gtr: 'quarter', drums: 'light', arp: true, fill: true, fillEnd: 'kick', vel: 0.85, crash4: true },
   // ---- loop starts here
   { name: 'C', loopStart: true, chords: ['F', 'C', 'Dm', 'Bb', 'F', 'C', 'Bb', 'C', 'F', 'Am', 'Dm', 'Bb', 'Gm', 'C', 'A', 'A'],
     lead: ['c5:2 f5:2 a5:8 g5:2 f5:2', 'g5:6 e5:2 c5:8', 'd5:2 f5:2 a5:6 bb5:2 a5:4', 'f5:10 d5:2 f5:2 g5:2',
       'a5:4 c6:4 a5:4 f5:4', 'g5:8 e5:4 g5:4', 'f5:4 d5:4 bb4:4 d5:4', 'c5:8 e5:4 g5:4',
       'a5:2 g5:2 f5:2 a5:2 c6:8', 'e5:2 d5:2 c5:2 e5:2 a5:8', 'f5:4 e5:2 d5:2 a5:4 f5:4', 'bb5:8 a5:4 f5:4',
       'g5:4 bb5:4 d6:4 c6:2 bb5:2', 'c6:8 g5:4 e5:4', 'a5:4 g5:2 f5:2 e5:4 c#5:4', 'e5:16'],
-    harm: 'stab', bass: 'gallop', gtr: 'arp', drums: 'drive', fill: true, crash4: true },
+    harm: 'stab', bass: 'gallop', gtr: 'arp', drums: 'drive', arp: true, fill: true, crash4: true },
   { name: 'D', chords: ['Gm', 'Dm', 'Bb', 'A', 'Gm', 'Dm', 'Eb', 'A'],
     lead: ['g5:8 bb5:4 a5:4', 'f5:12 d5:4', 'd5:4 f5:4 bb5:8', 'a5:16', 'bb5:8 d6:4 c6:4', 'a5:12 f5:4', 'g5:8 bb5:4 g5:4', 'a5:8 c#6:4 e6:4'],
     harm: 'pad', bass: 'half', gtr: 'sustain', drums: 'half', fill: true, vel: 0.9, crash4: true },
-  { name: 'A2', chords: CH_A.slice(0, 8), lead: MEL_A.slice(0, 8), harm: 'pulse', bass: 'drive', gtr: 'chug', drums: 'beat', fill: true, crash4: true },
-  { name: 'turn', chords: ['Dm', 'Dm', 'Bb', 'C'], riff: [[50, 0], [50, 1], [46, 0], [48, 1]], harm: 'stab', drums: 'beat', fill: true },
+  { name: 'A2', chords: CH_A.slice(0, 8), lead: MEL_A.slice(0, 8), arp: [4, 5, 6, 7], harm: 'pulse', bass: 'drive', gtr: 'chug', drums: 'beat', fill: true, crash4: true },
+  { name: 'turn', chords: ['Dm', 'Dm', 'Bb', 'C'], riff: [[50, 0], [50, 1], [46, 0], [48, 1]], harm: 'stab', drums: 'beat', arp: true, fill: true },
 ];
 
 const RIFF = [[0, 0, 3, 0, 5, 0, 7, 5], [0, 0, 10, 0, 8, 7, 5, 3]];
@@ -240,13 +246,15 @@ const DRUMS = {
 };
 // voice -> base volume L/R
 const PAN = [[0x48, 0x48], [0x36, 0x22], [0x22, 0x36], [0x20, 0x2C], [0x50, 0x50], [0x34, 0x24], [0x1C, 0x24], [0x58, 0x58]];
-const GAP = { brass: 1, strings: 0, bass: 1, guitar: 3, kick: 0, snare: 0, crash: 0 };
+const GAP = { pluck: 1, brass: 1, strings: 0, bass: 1, guitar: 3, kick: 0, snare: 0, crash: 0 };
 
 // ---------------------------------------------------------------- build note list
 const notes = []; // {v, t, dur, midi, inst, vel, legato, vib, oneShot}
 const add = (n) => notes.push(n);
 let bar = 0, loopTick = -1;
 const harmPrev = [69, 62];
+let arpPhase = 0;
+const ARP_LO = 50, ARP_HI = 86; // D3..D6: up and down across three octaves in 16ths
 
 for (const sec of sections) {
   if (sec.loopStart) loopTick = bar * BAR;
@@ -263,6 +271,17 @@ for (const sec of sections) {
         pos += n.len;
       }
       if (pos !== 16) throw new Error(`${sec.name} bar ${bi + 1}: ${pos}/16`);
+    }
+    // wide arpeggio (v1) on chord tones
+    const arp = sec.arp === true || (Array.isArray(sec.arp) && sec.arp.includes(bi));
+    if (arp) {
+      const tones = [];
+      for (let n = ARP_LO; n <= ARP_HI; n++) if (ch.tones.includes(n % 12)) tones.push(n);
+      const period = 2 * (tones.length - 1);
+      for (let p = 0; p < 16; p++, arpPhase++) {
+        const k = arpPhase % period;
+        add({ v: 1, t: t0 + p * TPS, dur: TPS, midi: tones[k < tones.length ? k : period - k], inst: 'pluck', vel: vel * 0.8 });
+      }
     }
     // harmony (v1, v2)
     if (sec.harm) {
@@ -281,7 +300,7 @@ for (const sec of sections) {
       harmPrev[0] = h1; harmPrev[1] = h2;
       const inst = sec.harm === 'pad' ? 'strings' : 'brass';
       for (const [p, l] of HARM[sec.harm]) {
-        add({ v: 1, t: t0 + p * TPS, dur: l * TPS, midi: h1, inst, vel: vel * 0.9, legato: inst === 'strings' });
+        if (!arp) add({ v: 1, t: t0 + p * TPS, dur: l * TPS, midi: h1, inst, vel: vel * 0.9, legato: inst === 'strings' });
         add({ v: 2, t: t0 + p * TPS, dur: l * TPS, midi: h2, inst, vel: vel * 0.9, legato: inst === 'strings' });
       }
     }
