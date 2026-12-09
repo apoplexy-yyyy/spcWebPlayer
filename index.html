@@ -4,25 +4,31 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SPC Channel Player</title>
-  <link rel="stylesheet" href="css/style.css?v=1.2.0">
+  <link rel="stylesheet" href="css/style.css?v=1.3.0">
 </head>
 <body>
   <header>
-    <h1>SPC Channel Player <span class="version">v1.2.0</span></h1>
-    <p class="sub">SPC ファイルをチャンネル別に ON/OFF して再生</p>
+    <div class="headRow">
+      <h1>SPC Channel Player <span class="version">v1.3.0</span></h1>
+      <div class="seg langSeg" role="group" aria-label="Language">
+        <button class="segBtn" type="button" data-lang="ja">ja</button>
+        <button class="segBtn" type="button" data-lang="en">en</button>
+      </div>
+    </div>
+    <p class="sub" data-i18n>SPC ファイルをチャンネル別に ON/OFF して再生</p>
   </header>
 
   <main>
     <section id="drop" class="drop">
-      <p>SPC ファイルをここにドロップ</p>
+      <p data-i18n>SPC ファイルをここにドロップ</p>
       <label class="btn">
-        ファイルを選択
+        <span data-i18n>ファイルを選択</span>
         <input id="file" type="file" accept=".spc" multiple hidden>
       </label>
-      <button id="demo" class="btn ghost" type="button">テスト曲を読み込む</button>
-      <p class="links">SPC の入手先：
-        <a href="https://www.zophar.net/music/nintendo-snes-spc/final-fantasy-v" target="_blank" rel="noopener">Zophar's Domain（Final Fantasy V）</a>
-        <a href="https://snesmusic.org/v2/profile.php?profile=set&amp;selected=14286" target="_blank" rel="noopener">SNESmusic.org（Final Fantasy V）</a>
+      <button id="demo" class="btn ghost" type="button" data-i18n>テスト曲を読み込む</button>
+      <p class="links"><span data-i18n>SPC の入手先：</span>
+        <a href="https://www.zophar.net/music/nintendo-snes-spc/final-fantasy-v" target="_blank" rel="noopener" data-i18n>Zophar's Domain（Final Fantasy V）</a>
+        <a href="https://snesmusic.org/v2/profile.php?profile=set&amp;selected=14286" target="_blank" rel="noopener" data-i18n>SNESmusic.org（Final Fantasy V）</a>
       </p>
     </section>
 
@@ -33,33 +39,33 @@
       </div>
 
       <div class="transport">
-        <button id="prev" class="icon" title="前の曲" disabled>⏮</button>
-        <button id="play" class="icon big" title="再生/一時停止 (Space)" disabled>▶</button>
-        <button id="stop" class="icon" title="最初から" disabled>⏹</button>
-        <button id="next" class="icon" title="次の曲" disabled>⏭</button>
+        <button id="prev" class="icon" title="前の曲" data-i18n-title disabled>⏮</button>
+        <button id="play" class="icon big" title="再生/一時停止 (Space)" data-i18n-title disabled>▶</button>
+        <button id="stop" class="icon" title="最初から" data-i18n-title disabled>⏹</button>
+        <button id="next" class="icon" title="次の曲" data-i18n-title disabled>⏭</button>
         <div class="time"><span id="elapsed">0:00</span> / <span id="length">--:--</span></div>
-        <label class="opt vol">音量 <input id="volume" type="range" min="0" max="100" value="80"></label>
+        <label class="opt vol"><span data-i18n>音量</span> <input id="volume" type="range" min="0" max="100" value="80"></label>
       </div>
 
       <div class="transport2">
-        <label class="opt">ループ
-          <select id="repeatMode" title="曲の終わり＝曲情報の長さ（なければ検出した 1 ループの終わり）">
-            <option value="game" selected>ゲームと同じループ</option>
-            <option value="restart">冒頭からループ</option>
-            <option value="once">ループなし（フェードして終了）</option>
+        <label class="opt"><span data-i18n>ループ</span>
+          <select id="repeatMode" data-i18n-title title="曲の終わり＝曲情報の長さ（なければ検出した 1 ループの終わり）">
+            <option value="game" selected data-i18n>ゲームと同じループ</option>
+            <option value="restart" data-i18n>冒頭からループ</option>
+            <option value="once" data-i18n>ループなし（フェードして終了）</option>
           </select>
         </label>
-        <label class="opt" title="ループするたびにチャネルの ON/OFF パターンを切り替えます">ランダムチャネル
+        <label class="opt" title="ループするたびにチャネルの ON/OFF パターンを切り替えます" data-i18n-title><span data-i18n>ランダムチャネル</span>
           <select id="cycleMode">
-            <option value="off" selected>オフ</option>
-            <option value="seq">順番に</option>
-            <option value="random">ランダム</option>
+            <option value="off" selected data-i18n>オフ</option>
+            <option value="seq" data-i18n>順番に</option>
+            <option value="random" data-i18n>ランダム</option>
           </select>
         </label>
-        <label class="opt">チャネルパターン
+        <label class="opt"><span data-i18n>チャネルパターン</span>
           <select id="cyclePattern">
-            <option value="solo" selected>1 チャネルごと</option>
-            <option value="all">チャネルの全組み合わせ</option>
+            <option value="solo" selected data-i18n>1 チャネルごと</option>
+            <option value="all" data-i18n>チャネルの全組み合わせ</option>
           </select>
         </label>
         <span id="cycleStatus" class="cycleStatus"></span>
@@ -68,7 +74,7 @@
       <div class="seek">
         <div class="seekTrack">
           <div id="seekCached" class="seekCached"></div>
-          <div id="loopMark" class="loopMark" title="ループ開始位置" hidden></div>
+          <div id="loopMark" class="loopMark" title="ループ開始位置" data-i18n-title hidden></div>
           <input id="seek" type="range" min="0" max="300" step="0.1" value="0" disabled>
         </div>
         <div class="seekStatus"><span id="anaStatus"></span><span id="seekStatus"></span></div>
@@ -77,26 +83,26 @@
       <div class="viz">
         <div class="viz-head">
           <div class="seg" role="tablist">
-            <button id="tabRoll" class="segBtn active" type="button">ピアノロール</button>
-            <button id="tabFft" class="segBtn" type="button">FFT（リアルタイム）</button>
+            <button id="tabRoll" class="segBtn active" type="button" data-i18n>ピアノロール</button>
+            <button id="tabFft" class="segBtn" type="button" data-i18n>FFT（リアルタイム）</button>
           </div>
           <div class="viz-opts">
-            <label id="zoomBox" class="opt">表示範囲
+            <label id="zoomBox" class="opt"><span data-i18n>表示範囲</span>
               <select id="zoom">
-                <option value="0" selected>曲全体</option>
-                <option value="30">30 秒</option>
-                <option value="10">10 秒</option>
+                <option value="0" selected data-i18n>曲全体</option>
+                <option value="30" data-i18n>30 秒</option>
+                <option value="10" data-i18n>10 秒</option>
               </select>
             </label>
             <div class="seg" role="group">
-              <button id="viewMix" class="segBtn active" type="button">重ねて表示</button>
-              <button id="viewLanes" class="segBtn" type="button">チャンネル別</button>
+              <button id="viewMix" class="segBtn active" type="button" data-i18n>重ねて表示</button>
+              <button id="viewLanes" class="segBtn" type="button" data-i18n>チャンネル別</button>
             </div>
             <label id="fftBox" class="opt" hidden>FFT
               <select id="fftSize">
-                <option value="2048">2048（時間重視）</option>
+                <option value="2048" data-i18n>2048（時間重視）</option>
                 <option value="4096" selected>4096</option>
-                <option value="8192">8192（音程重視）</option>
+                <option value="8192" data-i18n>8192（音程重視）</option>
               </select>
             </label>
           </div>
@@ -109,7 +115,7 @@
             <div id="rollTip" class="rollTip" hidden></div>
           </div>
         </div>
-        <p id="rollEmpty" class="hint">曲を読み込むと、各チャンネルの音程データからピアノロールを作ります（クリックでその位置へシーク）。</p>
+        <p id="rollEmpty" class="hint" data-i18n>曲を読み込むと、各チャンネルの音程データからピアノロールを作ります（クリックでその位置へシーク）。</p>
         <div id="fftBody" class="viz-body" hidden>
           <canvas id="vizAxis" class="vizAxis"></canvas>
           <div class="vizMain">
@@ -120,31 +126,32 @@
       </div>
 
       <div class="ch-head">
-        <h2>チャンネル</h2>
+        <h2 data-i18n>チャンネル</h2>
         <div class="ch-actions">
-          <button id="allOn" class="btn small">全て ON</button>
-          <button id="allOff" class="btn small ghost">全て OFF</button>
-          <button id="quietOff" class="btn small ghost toggleBtn" type="button" aria-pressed="false" title="OFF のチャンネルを消さずに、20% の音量で鳴らします">OFF を小さく鳴らす</button>
+          <button id="allOn" class="btn small" data-i18n>全て ON</button>
+          <button id="allOff" class="btn small ghost" data-i18n>全て OFF</button>
+          <button id="quietOff" class="btn small ghost toggleBtn" type="button" aria-pressed="false" title="OFF のチャンネルを消さずに、20% の音量で鳴らします" data-i18n-title data-i18n>OFF を小さく鳴らす</button>
         </div>
       </div>
       <div id="channels" class="channels"></div>
-      <p class="hint">クリックで ON/OFF ・ S でソロ ・ スライダーで音量（ダブルクリックで 100%）・ キーボード: 1〜8 で切替、Shift+1〜8 でソロ、0 で全て ON、Space で再生/一時停止、← → で 5 秒シーク</p>
+      <p class="hint" data-i18n>クリックで ON/OFF ・ S でソロ ・ スライダーで音量（ダブルクリックで 100%）・ キーボード: 1〜8 で切替、Shift+1〜8 でソロ、0 で全て ON、Space で再生/一時停止、← → で 5 秒シーク</p>
     </section>
 
     <section id="playlistBox" class="playlist" hidden>
-      <h2>プレイリスト</h2>
+      <h2 data-i18n>プレイリスト</h2>
       <ol id="playlist"></ol>
     </section>
 
     <p id="error" class="error" hidden></p>
   </main>
 
-  <script src="js/smp.js?v=1.2.0"></script>
-  <script src="js/dsp.js?v=1.2.0"></script>
-  <script src="js/spc.js?v=1.2.0"></script>
-  <script src="js/scan.js?v=1.2.0"></script>
-  <script src="js/viz.js?v=1.2.0"></script>
-  <script src="js/roll.js?v=1.2.0"></script>
-  <script src="js/app.js?v=1.2.0"></script>
+  <script src="js/i18n.js?v=1.3.0"></script>
+  <script src="js/smp.js?v=1.3.0"></script>
+  <script src="js/dsp.js?v=1.3.0"></script>
+  <script src="js/spc.js?v=1.3.0"></script>
+  <script src="js/scan.js?v=1.3.0"></script>
+  <script src="js/viz.js?v=1.3.0"></script>
+  <script src="js/roll.js?v=1.3.0"></script>
+  <script src="js/app.js?v=1.3.0"></script>
 </body>
 </html>

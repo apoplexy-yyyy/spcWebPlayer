@@ -1,6 +1,7 @@
 // Piano roll built directly from DSP pitch registers (no FFT).
 (function (global) {
   'use strict';
+  const tr = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
 
   const { COLORS } = global.SPCViz;
   const { FRAME, FRAME_BYTES, FLAG_NOISE, FLAG_KON } = global.SPCScan;
@@ -225,7 +226,7 @@
           a.fillText(noteName(m), 6, g.top + (hi - m) * rowH + rowH / 2);
         }
         a.font = '10px system-ui, sans-serif';
-        a.fillText('打楽器', 4, h - PERC_H / 2);
+        a.fillText(tr('打楽器'), 4, h - PERC_H / 2);
       } else {
         a.font = 'bold 13px system-ui, sans-serif';
         for (let c = 0; c < 8; c++) {
@@ -251,7 +252,7 @@
           o.setLineDash([]);
           o.fillStyle = 'rgba(240,184,76,.9)';
           o.font = '11px system-ui, sans-serif';
-          o.fillText('ループ', x + 4, 12);
+          o.fillText(tr('ループ'), x + 4, 12);
         }
       }
       const px = Math.round(xOf(playSec)) + 0.5;
@@ -289,7 +290,7 @@
           const m = data.midi(f, best);
           const src = data.srcn(f, best).toString(16).toUpperCase().padStart(2, '0');
           const noise = data.flags(f, best) & FLAG_NOISE;
-          text += `  ch${best + 1}  ${m === null ? (noise ? 'ノイズ' : '音程なし') : noteName(m)}  音色 ${src}`;
+          text += `  ch${best + 1}  ${m === null ? tr(noise ? 'ノイズ' : '音程なし') : noteName(m)}  ${tr('音色 {src}', { src })}`;
         } else if (!inPerc) {
           text += `  ${noteName(mAt)}`;
         }

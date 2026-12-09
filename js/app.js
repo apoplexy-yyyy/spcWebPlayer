@@ -5,6 +5,7 @@
   const { Spectrogram, COLORS } = window.SPCViz;
   const { RollData, PianoRoll } = window.SPCRoll;
   const $ = (id) => document.getElementById(id);
+  const t = window.I18N.t;
   const VERSION = (document.querySelector('.version') || {}).textContent || '';
 
   const state = {
@@ -47,11 +48,11 @@
       el.className = 'ch on';
       el.style.setProperty('--ch-color', COLORS[i]);
       el.innerHTML =
-        `<button class="soloBtn" title="ソロ (Shift+${i + 1})">S</button>` +
+        `<button class="soloBtn" title="${t('ソロ')} (Shift+${i + 1})">S</button>` +
         `<div class="num">${i + 1}</div>` +
         `<div class="meter"><i></i></div>` +
         `<button class="toggle" title="ON/OFF (${i + 1})">ON</button>` +
-        `<input class="chVol" type="range" min="0" max="200" step="5" value="100" title="音量（ダブルクリックで 100% に戻す）">` +
+        `<input class="chVol" type="range" min="0" max="200" step="5" value="100" title="${t('音量（ダブルクリックで 100% に戻す）')}">` +
         `<div class="chVolVal">100%</div>`;
       el.querySelector('.toggle').addEventListener('click', () => toggleChannel(i));
       const vol = el.querySelector('.chVol');
@@ -260,13 +261,13 @@
     if (!cycleActive()) { el.textContent = ''; return; }
     const r = state.analysis && state.analysis.result;
     const noLoop = $('repeatMode').value === 'game' && r && r.type !== 'loop';
-    if (noLoop) { el.textContent = 'ループが検出できないため切り替えられません'; return; }
+    if (noLoop) { el.textContent = t('ループが検出できないため切り替えられません'); return; }
     const progress = $('cycleMode').value === 'random'
-      ? `ランダム・一巡まであと ${cycle.bag.length}`
+      ? t('ランダム・一巡まであと {n}', { n: cycle.bag.length })
       : `${cycle.idx + 1}/${cycle.list.length}`;
     el.textContent = cycle.current
       ? `ch ${chList(cycle.current)}（${progress}）`
-      : '1 周目は全チャネル、次のループから切り替えます';
+      : t('1 周目は全チャネル、次のループから切り替えます');
   }
 
   // ---------- audio ----------
@@ -454,14 +455,14 @@
     if (!a) { el.textContent = ''; return; }
     const r = a.result;
     if (!r) {
-      el.textContent = `曲を解析中… ${fmt(a.pos / SAMPLE_RATE)} まで計算済み`;
+      el.textContent = t('曲を解析中… {t} まで計算済み', { t: fmt(a.pos / SAMPLE_RATE) });
     } else if (r.type === 'loop') {
       const l = loopInfo();
-      el.textContent = `ループ: ${fmt(l.start)} → ${fmt(l.end)}（1ループ ${fmt(l.len)}）`;
+      el.textContent = t('ループ: {a} → {b}（1ループ {len}）', { a: fmt(l.start), b: fmt(l.end), len: fmt(l.len) });
     } else if (r.type === 'end') {
-      el.textContent = `ループなし（${fmt(r.end / SAMPLE_RATE)} で終了）`;
+      el.textContent = t('ループなし（{t} で終了）', { t: fmt(r.end / SAMPLE_RATE) });
     } else {
-      el.textContent = `ループを検出できませんでした（${fmt(r.scanned / SAMPLE_RATE)} まで計算済み）`;
+      el.textContent = t('ループを検出できませんでした（{t} まで計算済み）', { t: fmt(r.scanned / SAMPLE_RATE) });
     }
   }
 
@@ -607,7 +608,7 @@
       while (!done && performance.now() - t0 < 25) done = emu.seekStep(target, 4000);
       if (done) break;
       const pct = Math.round(((emu.samplesPlayed - from) / (target - from)) * 100);
-      status.textContent = `シーク中… ${pct}%（${fmt(emu.samplesPlayed / SAMPLE_RATE)} / ${fmt(sec)}）`;
+      status.textContent = t('シーク中… {pct}%（{a} / {b}）', { pct, a: fmt(emu.samplesPlayed / SAMPLE_RATE), b: fmt(sec) });
       await new Promise((r) => setTimeout(r, 0));
       if (token !== state.seekToken) return;
     }
@@ -741,19 +742,19 @@
     document.addEventListener('drop', (e) => {
       const files = [...e.dataTransfer.files].filter((f) => /\.spc$/i.test(f.name));
       if (files.length) addFiles(files);
-      else if (e.dataTransfer.files.length) showError('.spc ファイルをドロップしてください');
+      else if (e.dataTransfer.files.length) showError(t('.spc ファイルをドロップしてください'));
     });
 
-    const loadBundled = async (name, label) => {
+    const loadBundled = async (name, errMsg) => {
       try {
         const res = await fetch('samples/' + name + '?v=' + VERSION);
         if (!res.ok) throw new Error(res.status);
         addBuffers([{ name, buffer: await res.arrayBuffer() }]);
       } catch (e) {
-        showError(label + 'を読み込めませんでした（ローカルサーバー経由で開いてください: node server.js）');
+        showError(t(errMsg));
       }
     };
-    $('demo').addEventListener('click', () => loadBundled('clash-of-rivals.spc', 'テスト曲'));
+    $('demo').addEventListener('click', () => loadBundled('clash-of-rivals.spc', 'テスト曲を読み込めませんでした（ローカルサーバー経由で開いてください: node server.js）'));
 
     $('play').addEventListener('click', () => (state.playing ? pause() : play()));
     $('stop').addEventListener('click', stop);
@@ -762,6 +763,16 @@
     $('allOn').addEventListener('click', () => setAll(true));
     $('allOff').addEventListener('click', () => setAll(false));
     $('quietOff').addEventListener('click', () => setQuietOff(!state.quietOff));
+    window.I18N.onChange(() => {
+      channelEls.forEach((c, i) => {
+        c.el.querySelector('.soloBtn').title = `${t('ソロ')} (Shift+${i + 1})`;
+        c.el.querySelector('.chVol').title = t('音量（ダブルクリックで 100% に戻す）');
+      });
+      if (state.index < 0) $('title').textContent = t('ファイル未選択');
+      updateAnalysisUI();
+      if (roll) { roll.renderKey = ''; }
+    });
+    if (state.index < 0) $('title').textContent = t('ファイル未選択');
     $('volume').addEventListener('input', (e) => {
       if (state.gain) state.gain.gain.value = e.target.value / 100;
     });

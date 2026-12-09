@@ -19,6 +19,8 @@ body {
   color: var(--text);
 }
 header { padding: 24px 24px 8px; max-width: 960px; margin: 0 auto; }
+header .headRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.langSeg .segBtn { min-width: 34px; }
 h1 { margin: 0; font-size: 24px; letter-spacing: .02em; }
 .version { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 0; margin-left: 6px; }
 h2 { margin: 0; font-size: 15px; color: var(--muted); font-weight: 600; }

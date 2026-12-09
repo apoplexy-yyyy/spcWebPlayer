@@ -1,6 +1,7 @@
 // SPC file parser + emulator wrapper
 (function (global) {
   'use strict';
+  const tr = (k) => (self.I18N ? self.I18N.t(k) : k);
 
   const SMP = (typeof module !== 'undefined' && module.exports) ? require('./smp.js').SMP : global.SPCSMP.SMP;
   const DSP = (typeof module !== 'undefined' && module.exports) ? require('./dsp.js').DSP : global.SPCDSP.DSP;
@@ -40,9 +41,9 @@
 
   function parseSPC(buffer) {
     const u8 = new Uint8Array(buffer);
-    if (u8.length < 0x10180) throw new Error('ファイルサイズが小さすぎます（SPCファイルではありません）');
+    if (u8.length < 0x10180) throw new Error(tr('ファイルサイズが小さすぎます（SPCファイルではありません）'));
     const sig = String.fromCharCode.apply(null, u8.subarray(0, 27));
-    if (sig !== 'SNES-SPC700 Sound File Data') throw new Error('SPCファイルのヘッダーが不正です');
+    if (sig !== 'SNES-SPC700 Sound File Data') throw new Error(tr('SPCファイルのヘッダーが不正です'));
 
     const info = {
       title: '', game: '', dumper: '', comment: '', artist: '',

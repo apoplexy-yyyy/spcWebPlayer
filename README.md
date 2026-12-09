@@ -17,6 +17,10 @@ node server.js
   - ch1 リード（ブラス／ストリングス）、ch2 3 オクターブにわたる 16 分音符のアルペジオとブラスの和音、ch3 ブラスの和音、ch4 低音のストリングス、ch5 ベース、ch6 ギター、ch7 シンバル（ノイズ）、ch8 キックとスネア
 - `samples/test.spc`：チャンネルの ON/OFF やループの確認用の短い曲です（`tools/make-test-spc.js`。ファイルをドロップして使います）
 
+## 表示言語
+
+右上の `ja` / `en` ボタンで日本語と英語を切り替えます。URL に `?lang=en`（または `?lang=ja`）を付けると、その言語で開きます（例：https://apoplexy-yyyy.github.io/spcWebPlayer/?lang=en）。ボタンで切り替えると URL も書き換わるので、そのまま共有できます。
+
 ## SPC の入手先
 
 - [Zophar's Domain（Final Fantasy V）](https://www.zophar.net/music/nintendo-snes-spc/final-fantasy-v)
@@ -69,6 +73,7 @@ SPC は途中から再生できない形式です。そこで曲を読み込む�
 
 | ファイル | 内容 |
 |---|---|
+| `js/i18n.js` | 表示言語（日本語／英語）の切り替えと英語の文言 |
 | `js/smp.js` | SPC700 CPU、タイマー、I/O |
 | `js/dsp.js` | S-DSP（BRR デコード、ガウス補間、ADSR/GAIN、ノイズ、ピッチモジュレーション、エコー）とチャンネルミュート |
 | `js/spc.js` | SPC ファイルと ID666 タグの読み込み、エミュレータのまとめ役 |
