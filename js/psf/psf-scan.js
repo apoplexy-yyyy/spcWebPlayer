@@ -148,8 +148,8 @@
         for (let v = 0; v < VOICES; v++) {
           if (!this.level(f, v)) continue;
           this.used |= 1 << v;
-          this.noteSrc(this.srcn(f, v), f);
           const m = this.midi(f, v);
+          this.noteSrc(this.srcn(f, v), f, m);
           if (m === null) continue;
           this.hist[Math.round(m)]++;
         }
@@ -159,9 +159,29 @@
     }
 
     // instruments (sample sources) in order of first appearance; very short ones are left out
-    noteSrc(src, f) {
+    noteSrc(src, f, m) {
+      let s = this.srcStats.get(src);
+      if (s) s.frames++; else this.srcStats.set(src, s = { first: f, frames: 1, hist: null });
+      if (m !== null) (s.hist || (s.hist = new Float64Array(128)))[Math.round(m)]++;
+    }
+    // pitch range of one instrument (for its own lane), or null if it has no pitched notes
+    srcRange(src) {
       const s = this.srcStats.get(src);
-      if (s) s.frames++; else this.srcStats.set(src, { first: f, frames: 1 });
+      if (!s || !s.hist) return null;
+      if (s.range && s.rangeVer === this.version) return s.range;
+      const h = s.hist;
+      let total = 0;
+      for (let m = 0; m < 128; m++) total += h[m];
+      const cut = total * 0.01;
+      let a = 0, b = 127, acc = 0;
+      while (a < 127 && acc + h[a] <= cut) acc += h[a++];
+      acc = 0;
+      while (b > a && acc + h[b] <= cut) acc += h[b--];
+      let lo = a - 1, hi = b + 1;
+      if (hi - lo < 12) { const c = (hi + lo) / 2; lo = Math.floor(c - 6); hi = lo + 12; }
+      s.range = { lo: Math.max(0, lo), hi: Math.min(127, hi) };
+      s.rangeVer = this.version;
+      return s.range;
     }
     instruments(minFrames = 10) {
       if (this.instCache && this.instCache.version === this.version) return this.instCache.list;

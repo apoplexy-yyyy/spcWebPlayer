@@ -57,8 +57,8 @@
         for (let v = 0; v < 8; v++) {
           if (!this.level(f, v)) continue;
           this.used |= 1 << v;
-          this.noteSrc(this.srcn(f, v), f);
           const m = this.midi(f, v);
+          this.noteSrc(this.srcn(f, v), f, m);
           if (m === null) continue;
           if (m < this.min) this.min = m;
           if (m > this.max) this.max = m;
@@ -68,9 +68,29 @@
     }
 
     // instruments (sample sources) in order of first appearance; very short ones are left out
-    noteSrc(src, f) {
+    noteSrc(src, f, m) {
+      let s = this.srcStats.get(src);
+      if (s) s.frames++; else this.srcStats.set(src, s = { first: f, frames: 1, hist: null });
+      if (m !== null) (s.hist || (s.hist = new Float64Array(128)))[Math.round(m)]++;
+    }
+    // pitch range of one instrument (for its own lane), or null if it has no pitched notes
+    srcRange(src) {
       const s = this.srcStats.get(src);
-      if (s) s.frames++; else this.srcStats.set(src, { first: f, frames: 1 });
+      if (!s || !s.hist) return null;
+      if (s.range && s.rangeVer === this.version) return s.range;
+      const h = s.hist;
+      let total = 0;
+      for (let m = 0; m < 128; m++) total += h[m];
+      const cut = total * 0.01;
+      let a = 0, b = 127, acc = 0;
+      while (a < 127 && acc + h[a] <= cut) acc += h[a++];
+      acc = 0;
+      while (b > a && acc + h[b] <= cut) acc += h[b--];
+      let lo = a - 1, hi = b + 1;
+      if (hi - lo < 12) { const c = (hi + lo) / 2; lo = Math.floor(c - 6); hi = lo + 12; }
+      s.range = { lo: Math.max(0, lo), hi: Math.min(127, hi) };
+      s.rangeVer = this.version;
+      return s.range;
     }
     instruments(minFrames = 10) {
       if (this.instCache && this.instCache.version === this.version) return this.instCache.list;
@@ -151,6 +171,15 @@
       this.renderKey = '';
     }
 
+    // Note range of a lane: in instrument lanes each instrument gets its own range
+    laneRange(lane, insts) {
+      if (insts && this.mode === 'lanes' && lane !== null && insts[lane] !== undefined && this.data.srcRange) {
+        const r = this.data.srcRange(insts[lane]);
+        if (r) return r;
+      }
+      return this.range;
+    }
+
     // y position (center) of a note in the plot area [top, top + plotH]
     geometry(lo, hi, lane) {
       const PERC_H = this.percH, LANE_HEIGHT = this.laneH;
@@ -186,6 +215,7 @@
 
       // background: black-key rows + C lines
       for (const lane of lanes) {
+        const { lo, hi } = this.laneRange(lane, insts);
         const g = this.geometry(lo, hi, lane ?? 0);
         const rowH = g.plotH / (hi - lo + 1);
         for (let m = lo; m <= hi; m++) {
@@ -227,6 +257,7 @@
               color = '#8c90a0';
             } else { lane = i; color = instColors[i]; }
           }
+          const { lo, hi } = this.laneRange(this.mode === 'mix' ? null : lane, insts);
           const g = this.geometry(lo, hi, this.mode === 'mix' ? 0 : lane);
           const rowH = g.plotH / (hi - lo + 1);
           const x = (run.f - f0) * pxPerFrame;
@@ -311,7 +342,18 @@
         for (let c = 0; c < n; c++) {
           a.fillStyle = insts ? (instColors[c] || '#8c90a0') : this.colors[c];
           const label = insts ? (insts[c] === undefined ? '' : srcLabel(insts[c])) : String(c + 1);
-          a.fillText(label, insts ? 4 : 18, c * LANE_HEIGHT + LANE_HEIGHT / 2);
+          const r = insts && insts[c] !== undefined && this.data.srcRange ? this.data.srcRange(insts[c]) : null;
+          if (r && LANE_HEIGHT >= 24) {
+            // instrument id, and the note range shown in this lane underneath
+            a.fillText(label, 4, c * LANE_HEIGHT + LANE_HEIGHT / 2 - 5);
+            const font = a.font;
+            a.font = '9px system-ui, sans-serif';
+            a.fillStyle = '#8c90a0';
+            a.fillText(noteName(r.lo) + '–' + noteName(r.hi), 4, c * LANE_HEIGHT + LANE_HEIGHT / 2 + 6);
+            a.font = font;
+          } else {
+            a.fillText(label, insts ? 4 : 18, c * LANE_HEIGHT + LANE_HEIGHT / 2);
+          }
           if (c > 0) { a.fillStyle = 'rgba(255,255,255,.18)'; a.fillRect(0, c * LANE_HEIGHT, 44, 1); }
         }
       }
@@ -345,7 +387,7 @@
     hover(e) {
       const data = this.data;
       if (!data || !this.range) return;
-      const { t0, t1 } = this.view, { lo, hi } = this.range;
+      const { t0, t1 } = this.view;
       const FRAME_SEC = this.frameSec, PERC_ROW = this.percRow, LANE_HEIGHT = this.laneH, V = this.voices;
       const x = e.offsetX, y = e.offsetY;
       const sec = t0 + (x / this.width) * (t1 - t0);
@@ -355,6 +397,7 @@
         let lane = 0, g;
         const insts = this.insts();
         if (this.mode === 'lanes') lane = Math.min(this.laneCount() - 1, Math.floor(y / LANE_HEIGHT));
+        const { lo, hi } = this.laneRange(this.mode === 'lanes' ? lane : null, insts);
         g = this.geometry(lo, hi, lane);
         const rowH = g.plotH / (hi - lo + 1);
         const inPerc = y >= g.percTop - 1;
