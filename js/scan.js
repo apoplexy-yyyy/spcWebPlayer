@@ -151,7 +151,11 @@
       this.framesSent = 0;
       this.samples = {};      // srcn -> analysis
       this.newSamples = [];
+      this.envDelta = new Map(); // 'srcn:envelope' -> key-ons since the last takeRoll
       this.emu.dsp.onKeyOn = (voice, srcn, t) => {
+        const regs = this.emu.dsp.regs, b = voice << 4;
+        // ADSR1/ADSR2, or GAIN when ADSR is off
+        this.noteEnv(srcn, (regs[b | 5] & 0x80) ? regs[b | 5] * 256 + regs[b | 6] : 0x10000 + regs[b | 7]);
         this.times.push(t);
         this.keys.push((voice << 8) | srcn);
         this.konMask |= 1 << voice;
@@ -161,6 +165,19 @@
           this.newSamples.push(info);
         }
       };
+    }
+
+    // Count which envelope setting a sample is started with (games usually fix it per instrument)
+    noteEnv(src, key) {
+      const k = src + ':' + key;
+      this.envDelta.set(k, (this.envDelta.get(k) || 0) + 1);
+    }
+
+    takeEnv() {
+      const out = [];
+      for (const [k, n] of this.envDelta) { const [src, key] = k.split(':').map(Number); out.push([src, key, n]); }
+      this.envDelta.clear();
+      return out;
     }
 
     get position() { return this.emu.samplesPlayed; }
@@ -256,7 +273,7 @@
       this.framesSent = this.frameCount;
       const samples = this.newSamples;
       this.newSamples = [];
-      return { start, count: this.frameCount - start, data, samples };
+      return { start, count: this.frameCount - start, data, samples, env: this.takeEnv() };
     }
   }
 

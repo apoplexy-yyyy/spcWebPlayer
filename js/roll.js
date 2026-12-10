@@ -35,13 +35,28 @@
     const insts = data.instruments();
     let units;
     if (mode === 'inst') {
-      const groups = global.Timbre ? global.Timbre.cluster(insts, data.feat || {}) : insts.map((s) => [s]);
+      const groups = global.Timbre ? global.Timbre.cluster(insts, data.feat || {}, { env: data.env, range: (s) => rawRange(data, s) }) : insts.map((s) => [s]);
       units = groups.map((m, i) => ({ key: 'g' + m[0], members: m, label: tr('楽器{n}', { n: i + 1 }), title: tr('音色：') + m.map(srcLabel).join(', ') }));
     } else {
       units = insts.map((s) => ({ key: 's' + s, members: [s], label: srcLabel(s), title: '' }));
     }
     data.unitCache = { key: ck, units };
     return units;
+  }
+
+  // Notes an instrument actually plays (2% trimmed at each end, no padding), or null if unpitched
+  function rawRange(data, src) {
+    const st = data.srcStats && data.srcStats.get(src);
+    if (!st || !st.hist) return null;
+    const h = st.hist;
+    let total = 0;
+    for (let m = 0; m < 128; m++) total += h[m];
+    const cut = total * 0.02;
+    let lo = 0, hi = 127, acc = 0;
+    while (lo < 127 && acc + h[lo] <= cut) acc += h[lo++];
+    acc = 0;
+    while (hi > lo && acc + h[hi] <= cut) acc += h[hi--];
+    return { lo, hi };
   }
 
   // Note range of a unit (all its instruments together), or null if unpitched
@@ -71,11 +86,17 @@
       this.min = Infinity;
       this.max = -Infinity;
       this.srcStats = new Map(); // src -> { first frame, frames sounding }
+      this.env = new Map();      // src -> Map(envelope setting -> key-ons)
       this.used = 0;       // bitmask of channels that ever sound
     }
 
     append(roll) {
       for (const s of roll.samples) { this.base[s.srcn] = s.baseHz; if (s.feat) this.feat[s.srcn] = s.feat; }
+      for (const [src, key, n] of roll.env || []) {
+        let m = this.env.get(src);
+        if (!m) this.env.set(src, m = new Map());
+        m.set(key, (m.get(key) || 0) + n);
+      }
       const need = (roll.start + roll.count) * FRAME_BYTES;
       if (need > this.data.length) {
         const bigger = new Uint8Array(Math.max(need, this.data.length * 2));
@@ -497,5 +518,5 @@
     return `${m}:${s.toFixed(1).padStart(4, '0')}`;
   }
 
-  global.SPCRoll = { RollData, PianoRoll, instColor, unitsOf };
+  global.SPCRoll = { RollData, PianoRoll, instColor, unitsOf, rawRange };
 })(window);

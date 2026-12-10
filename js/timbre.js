@@ -1,8 +1,9 @@
 // Timbre features of an instrument sample, and grouping of similar ones ("楽器ごと").
-// Works in pages, workers and node. Uses only the waveform:
+// Works in pages, workers and node. Features come from the waveform:
 //  - harmonic profile (dB relative to the strongest harmonic; does not depend on pitch)
 //  - spectral envelope in absolute frequency (cepstrum)
 //  - brightness, harmonic-to-noise ratio, attack time and noisiness, looped or one-shot
+// Grouping also uses how the song plays them: shared envelope (ADSR) settings and note ranges.
 (function (global) {
   'use strict';
 
@@ -89,14 +90,61 @@
 
   const THRESHOLD = 2.6;
 
-  // srcs: instruments in display order; feat: src -> features. Returns groups (arrays of src),
-  // each in display order, groups ordered by their first member.
-  function cluster(srcs, feat, threshold = THRESHOLD) {
+  // Envelope profiles: src -> Map(setting -> share of its key-ons). A setting used (>= 10%) by many
+  // instruments is a common default and says little, so its weight drops above 5 users.
+  function envProfiles(srcs, env) {
+    const prof = new Map(), users = new Map();
+    for (const s of srcs) {
+      const m = env && env.get(s);
+      if (!m) continue;
+      let total = 0;
+      for (const n of m.values()) total += n;
+      if (total < 3) continue;
+      const p = new Map();
+      for (const [k, n] of m) { p.set(k, n / total); if (n / total >= 0.1) users.set(k, (users.get(k) || 0) + 1); }
+      prof.set(s, p);
+    }
+    const weight = (k) => { const n = users.get(k) || 1; return n <= 5 ? 1 : Math.max(0, 1 - (n - 5) * 0.25); };
+    return { prof, weight };
+  }
+
+  // 0..1: how much two instruments are started with the same (distinctive) envelope settings
+  function envSimilarity(E, a, b) {
+    const pa = E.prof.get(a), pb = E.prof.get(b);
+    if (!pa || !pb) return 0;
+    let s = 0;
+    for (const [k, x] of pa) { const y = pb.get(k); if (y) s += Math.min(x, y) * E.weight(k); }
+    return s;
+  }
+
+  // Ranges that meet end to end (one sample per register of the same instrument) pull together;
+  // ranges that overlap a lot (different parts playing at once) push apart.
+  function rangeTerm(ra, rb) {
+    if (!ra || !rb) return 0;
+    const overlap = Math.min(ra.hi, rb.hi) - Math.max(ra.lo, rb.lo); // negative = gap
+    if (overlap <= 3 && overlap >= -4) return -0.4;
+    if (overlap >= 8) return 0.4;
+    return 0;
+  }
+
+  // Distance used for grouping: the waveform distance, shrunk by shared envelope settings, plus the range term
+  function combined(fa, fb, envSim, rterm) {
+    if (!fa || !fb) return Infinity;
+    return distance(fa, fb) * (1 - 0.6 * envSim) + rterm;
+  }
+
+  // srcs: instruments in display order; feat: src -> features.
+  // opts: { threshold, env: Map(src -> Map(setting -> key-ons)), range: (src) => {lo, hi} | null }
+  // Returns groups (arrays of src), each in display order, groups ordered by their first member.
+  function cluster(srcs, feat, opts = {}) {
+    const threshold = opts.threshold ?? THRESHOLD;
     const items = srcs.map((s) => feat[s] || null);
+    const E = envProfiles(srcs, opts.env);
+    const ranges = srcs.map((s) => (opts.range ? opts.range(s) : null));
     const D = new Map();
     const dist = (i, j) => {
       const k = i < j ? i * 4096 + j : j * 4096 + i;
-      if (!D.has(k)) D.set(k, items[i] && items[j] ? distance(items[i], items[j]) : Infinity);
+      if (!D.has(k)) D.set(k, combined(items[i], items[j], envSimilarity(E, srcs[i], srcs[j]), rangeTerm(ranges[i], ranges[j])));
       return D.get(k);
     };
     let groups = srcs.map((_, i) => [i]);
@@ -118,7 +166,7 @@
     return groups.map((g) => g.map((i) => srcs[i]));
   }
 
-  const api = { features, distance, cluster, THRESHOLD };
+  const api = { features, distance, cluster, envProfiles, envSimilarity, rangeTerm, combined, THRESHOLD };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.Timbre = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

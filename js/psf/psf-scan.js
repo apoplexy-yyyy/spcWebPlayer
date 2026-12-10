@@ -138,12 +138,18 @@
       this.feat = {};      // sample address (>>3) -> timbre features (for grouping into instruments)
       this.version = 0;
       this.srcStats = new Map(); // src -> { first frame, frames sounding }
+      this.env = new Map();      // src -> Map(envelope setting -> key-ons)
       this.used = 0;       // bitmask of voices that ever sound
       this.hist = new Float64Array(128); // note histogram, to keep stray outliers out of the range
     }
 
     append(roll) {
       for (const s of roll.samples) { this.base[s.addr] = s.baseHz; if (s.feat) this.feat[s.addr] = s.feat; }
+      for (const [src, key, n] of roll.env || []) {
+        let m = this.env.get(src);
+        if (!m) this.env.set(src, m = new Map());
+        m.set(key, (m.get(key) || 0) + n);
+      }
       const need = (roll.start + roll.count) * FRAME_BYTES;
       if (need > this.data.length) {
         const bigger = new Uint8Array(Math.max(need, this.data.length * 2));
@@ -246,12 +252,15 @@
       this.framesSent = 0;
       this.samples = {};      // addr -> base Hz
       this.newSamples = [];
+      this.envDelta = new Map(); // 'src:envelope' -> key-ons since the last takeRoll
       this.hook();
     }
 
     hook() {
       this.emu.spu.onKeyOn = (voice, start, t) => {
         const addr = start >> 3;
+        const vv = this.emu.spu.v[voice];
+        this.noteEnv(addr, vv.adsr1 * 65536 + vv.adsr2);
         this.times.push(t);
         this.keys.push(voice * 0x10000 + addr);
         this.konMask |= 1 << voice;
@@ -261,6 +270,19 @@
           this.newSamples.push({ addr, baseHz, feat });
         }
       };
+    }
+
+    // Count which envelope setting a sample is started with (games usually fix it per instrument)
+    noteEnv(src, key) {
+      const k = src + ':' + key;
+      this.envDelta.set(k, (this.envDelta.get(k) || 0) + 1);
+    }
+
+    takeEnv() {
+      const out = [];
+      for (const [k, n] of this.envDelta) { const [src, key] = k.split(':').map(Number); out.push([src, key, n]); }
+      this.envDelta.clear();
+      return out;
     }
 
     get position() { return this.emu.samplesPlayed; }
@@ -353,7 +375,7 @@
       this.framesSent = this.frameCount;
       const samples = this.newSamples;
       this.newSamples = [];
-      return { start, count: this.frameCount - start, data, samples };
+      return { start, count: this.frameCount - start, data, samples, env: this.takeEnv() };
     }
   }
 
