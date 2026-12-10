@@ -301,7 +301,11 @@
       if (!el) return;
       el.hidden = !insts;
       if (!insts) return;
-      const sig = insts.join(',');
+      // once the scan is complete: instruments that were started but never sounded
+      const silent = this.data.complete
+        ? [...new Set([...Object.keys(this.data.base).map(Number), ...this.data.srcStats.keys()])].filter((src) => !insts.includes(src)).sort((x, y) => x - y)
+        : [];
+      const sig = insts.join(',') + '|' + silent.join(',');
       if (el.dataset.sig === sig && el.dataset.lang === (window.I18N && window.I18N.lang)) return;
       el.dataset.sig = sig;
       el.dataset.lang = window.I18N && window.I18N.lang;
@@ -317,6 +321,19 @@
         chip.textContent = srcLabel(src);
         el.appendChild(chip);
       });
+      if (silent.length) {
+        const sh = document.createElement('span');
+        sh.className = 'legendHead';
+        sh.textContent = tr('鳴らない音色：');
+        el.appendChild(sh);
+        for (const src of silent) {
+          const chip = document.createElement('span');
+          chip.className = 'instChip silent';
+          chip.title = tr('この曲では一度も鳴りません');
+          chip.textContent = srcLabel(src);
+          el.appendChild(chip);
+        }
+      }
     }
 
     drawAxis(lo, hi, insts, instColors) {

@@ -168,3 +168,5 @@ main > *, .player > * { min-width: 0; }
 .rollLegend .legendHead { color: var(--muted); margin-right: 4px; }
 .instChip { color: var(--c); background: rgba(255,255,255,.05); border-left: 8px solid var(--c); border-radius: 3px; padding: 1px 5px; font-variant-numeric: tabular-nums; }
 .seg[hidden] { display: none; }
+.ch.unused { opacity: .35; filter: grayscale(1); }
+.instChip.silent { color: var(--muted); border-left-color: #555; opacity: .6; }

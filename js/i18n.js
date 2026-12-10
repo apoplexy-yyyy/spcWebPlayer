@@ -44,6 +44,8 @@
     '10 秒': '10 s',
     '重ねて表示': 'Overlay',
     '分けて表示': 'Separate lanes',
+    'この曲では一度も鳴りません': 'Never sounds in this song',
+    '鳴らない音色：': 'Silent instruments:',
     '◀ 前のチャンネル': '◀ Prev channel',
     '次のチャンネル ▶': 'Next channel ▶',
     '鳴っていないチャンネルは飛ばして、1 つ前のチャンネルをソロにします': 'Solo the previous channel (silent channels are skipped)',

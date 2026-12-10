@@ -384,6 +384,7 @@
     state.rollData = null;
     $('loopMark').hidden = true;
     $('anaStatus').textContent = '';
+    updateUnused();
   }
 
   function startAnalysis(image, emu) {
@@ -400,6 +401,8 @@
       state.analysis.pos = d.pos;
       if (d.result) {
         state.analysis.result = d.result;
+        state.rollData.complete = true; // every instrument that will ever sound is known now
+        state.rollData.version++;
         if (state.worker) { state.worker.terminate(); state.worker = null; }
       }
       updateAnalysisUI();
@@ -440,7 +443,19 @@
     updateAnalysisUI();
   }
 
+  // After the scan, gray out channels that never sound in this song
+  function updateUnused() {
+    const r = state.analysis && state.analysis.result;
+    const used = r && state.rollData ? state.rollData.used : null;
+    channelEls.forEach((c, i) => {
+      const unused = used !== null && !(used & (1 << i));
+      c.el.classList.toggle('unused', unused);
+      c.el.title = unused ? t('この曲では一度も鳴りません') : '';
+    });
+  }
+
   function updateAnalysisUI() {
+    updateUnused();
     updateCycleStatus();
     const a = state.analysis;
     const el = $('anaStatus');
