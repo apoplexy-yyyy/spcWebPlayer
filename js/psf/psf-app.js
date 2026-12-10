@@ -113,6 +113,21 @@
     setMuteFromEnabled();
   }
 
+  // Solo the previous / next channel that sounds in this song (wraps around)
+  function stepSolo(dir) {
+    const n = state.enabled.length, used = usedChannels();
+    const on = state.enabled.flatMap((e, i) => (e ? [i] : []));
+    const cur = on.length === 1 ? on[0] : (dir > 0 ? -1 : n);
+    for (let k = 1; k <= n; k++) {
+      const i = (((cur + dir * k) % n) + n) % n;
+      if (used & (1 << i)) {
+        state.enabled = state.enabled.map((_, j) => j === i);
+        applyMute();
+        return;
+      }
+    }
+  }
+
   // ---------- channel pattern cycling ----------
   // Each loop iteration (or each restart) switches to the next channel ON/OFF pattern.
   const cycle = { key: '', list: [], idx: -1, bag: [], current: 0, nextB: null, randomSubsets: false, used: ALL };
@@ -754,6 +769,8 @@
     $('prev').addEventListener('click', () => selectTrack(state.index - 1, state.playing));
     $('next').addEventListener('click', () => selectTrack(state.index + 1, state.playing));
     $('allOn').addEventListener('click', () => setAll(true));
+    $('prevCh').addEventListener('click', () => stepSolo(-1));
+    $('nextCh').addEventListener('click', () => stepSolo(1));
     $('allOff').addEventListener('click', () => setAll(false));
     $('quietOff').addEventListener('click', () => setQuietOff(!state.quietOff));
     $('volume').addEventListener('input', (e) => { if (state.gain) state.gain.gain.value = e.target.value / 100; });

@@ -108,7 +108,7 @@ main > *, .player > * { min-width: 0; }
 }
 
 .ch-head { display: flex; align-items: center; justify-content: space-between; }
-.ch-actions { display: flex; gap: 8px; }
+.ch-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .channels { display: grid; grid-template-columns: repeat(8, 1fr); gap: 10px; }
 @media (max-width: 760px) { .channels { grid-template-columns: repeat(4, 1fr); } }
 
