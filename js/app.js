@@ -116,6 +116,7 @@
   }
 
   function updateChannelUI() {
+    if (inst) inst.updateUI();
     const onCount = state.enabled.filter(Boolean).length;
     channelEls.forEach((c, i) => {
       const on = state.enabled[i];
@@ -159,14 +160,16 @@
   // ---------- instrument mode ("音色ごと": ON/OFF by instrument instead of by channel) ----------
   let inst = null;
   function setInstMode(on) {
+    if (cycle.current) stopCycle(true); // the shuffle restarts on the new unit
     state.instMode = on;
     $('channels').hidden = on;
     $('instruments').hidden = !on;
     updateUnitLabels();
-    if (on && cycle.current) stopCycle(true); // channel shuffle works on channels only
-    updateCycleControls();
     roll.srcOn = on ? (src) => inst.isOn(src) : null;
     if (on) inst.sync(state.rollData);
+    cycle.key = '';
+    resetCycleBoundary();
+    updateCycleControls();
     setMuteFromEnabled();
   }
 
@@ -178,10 +181,15 @@
     $('nextCh').textContent = t(on ? '次の音色 ▶' : '次のチャンネル ▶');
     $('prevCh').title = t(on ? '1 つ前の音色をソロにします' : '鳴っていないチャンネルは飛ばして、1 つ前のチャンネルをソロにします');
     $('nextCh').title = t(on ? '1 つ次の音色をソロにします' : '鳴っていないチャンネルは飛ばして、1 つ次のチャンネルをソロにします');
+    $('cycleLabel').textContent = t(on ? 'ランダム音色' : 'ランダムチャネル');
+    $('cycleLabel').parentNode.title = t(on ? 'ループするたびに音色の ON/OFF パターンを切り替えます' : 'ループするたびにチャネルの ON/OFF パターンを切り替えます');
+    $('patternLabel').textContent = t(on ? '音色パターン' : 'チャネルパターン');
+    $('patSolo').textContent = t(on ? '1 音色ごと' : '1 チャネルごと');
+    $('patAll').textContent = t(on ? '音色の全組み合わせ' : 'チャネルの全組み合わせ');
   }
 
   function updateCycleControls() {
-    const off = $('repeatMode').value === 'once' || state.instMode;
+    const off = $('repeatMode').value === 'once';
     $('cycleMode').disabled = off;
     $('cyclePattern').disabled = off;
     updateCycleStatus();
@@ -189,48 +197,66 @@
 
   const ALL_ON = new Array(8).fill(true);
 
-  // ---------- channel pattern cycling ----------
-  // Each loop iteration (or each restart) switches to the next channel ON/OFF pattern.
-  const cycle = {
-    key: '',        // pattern list identity (used mask + type)
-    list: [],       // array of bitmasks of enabled channels
-    idx: -1,
-    bag: [],        // shuffle bag for random order
-    current: 0,     // current pattern mask (0 = none applied)
-    nextB: null,    // next switch position in emulator samples (game loop mode)
-  };
+  // ---------- pattern cycling (channel shuffle / instrument shuffle) ----------
+  // Each loop iteration (or each restart) switches to the next ON/OFF pattern of the shown unit:
+  // channels, or (in "音色ごと") the instruments in the panel.
+  const CYCLE_MAX_ENUM = 12; // above this many units, "every combination" picks random subsets
+  const MAX_INST_UNITS = 30; // instruments beyond this stay ON (bit masks)
+  const cycle = { key: '', list: [], idx: -1, bag: [], current: 0, nextB: null, randomSubsets: false, used: 0, n: 0 };
 
-  function cycleActive() {
-    return !state.instMode && $('cycleMode').value !== 'off' && $('repeatMode').value !== 'once';
+  function cycleActive() { return $('cycleMode').value !== 'off' && $('repeatMode').value !== 'once'; }
+  function usedChannels() { return (state.rollData && state.rollData.used) || ((2 ** state.enabled.length) - 1); }
+  function unitCount() { return state.instMode ? Math.min(MAX_INST_UNITS, inst.list.length) : state.enabled.length; }
+  function usedUnits() {
+    const n = unitCount(), all = (2 ** n) - 1;
+    return state.instMode ? all : usedChannels() & all;
   }
-
-  function usedChannels() {
-    const used = state.rollData ? state.rollData.used : 0;
-    return used || 0xFF;
-  }
+  const popcount = (m) => { let c = 0; while (m) { c += m & 1; m >>>= 1; } return c; };
 
   function buildPatterns() {
-    const used = usedChannels();
+    const used = usedUnits(), n = unitCount();
     const type = $('cyclePattern').value;
-    const key = used + ':' + type;
+    const key = (state.instMode ? 'i' : 'c') + used + ':' + type;
     if (key === cycle.key) return;
     cycle.key = key;
-    const list = [];
+    cycle.used = used;
+    cycle.n = n;
+    cycle.randomSubsets = false;
+    const list = [], bits = [];
+    for (let v = 0; v < n; v++) if (used & (1 << v)) bits.push(v);
     if (type === 'solo') {
-      for (let v = 0; v < 8; v++) if (used & (1 << v)) list.push(1 << v);
+      for (const v of bits) list.push(1 << v);
+    } else if (bits.length <= CYCLE_MAX_ENUM) {
+      for (let m = 1; m < (1 << bits.length); m++) {
+        let mask = 0;
+        bits.forEach((v, j) => { if (m & (1 << j)) mask |= 1 << v; });
+        list.push(mask);
+      }
+      list.sort((a, b) => popcount(a) - popcount(b) || a - b);
     } else {
-      for (let m = 1; m < 256; m++) if ((m & used) === m) list.push(m);
-      const pop = (m) => { let c = 0; while (m) { c += m & 1; m >>= 1; } return c; };
-      list.sort((a, b) => pop(a) - pop(b) || a - b);
+      cycle.randomSubsets = true; // too many combinations to list
     }
     cycle.list = list;
     cycle.idx = -1;
     cycle.bag = [];
   }
 
+  function randomSubset() {
+    let m = 0;
+    for (let tries = 0; tries < 100 && (!m || m === cycle.current); tries++) {
+      m = 0;
+      for (let v = 0; v < cycle.n; v++) if ((cycle.used & (1 << v)) && Math.random() < 0.5) m |= 1 << v;
+    }
+    return m;
+  }
+
+  // Next pattern mask, or 0 when there is nothing to switch yet (e.g. instruments still being collected)
   function nextPattern() {
     buildPatterns();
+    if (!cycle.used) return 0;
+    if (cycle.randomSubsets) { cycle.idx++; return randomSubset(); }
     const list = cycle.list;
+    if (!list.length) return 0;
     if ($('cycleMode').value === 'random') {
       if (!cycle.bag.length) {
         const bag = list.slice();
@@ -252,16 +278,17 @@
 
   // Apply a pattern to the emulator now; update the UI when it becomes audible.
   function applyPattern(mask, uiDelaySec = 0) {
+    if (!mask) return;
     cycle.current = mask;
-    state.enabled = state.enabled.map((_, v) => !!(mask & (1 << v)));
+    if (state.instMode) inst.setMask(mask, cycle.n);
+    else state.enabled = state.enabled.map((_, v) => !!(mask & (1 << v)));
     setMuteFromEnabled();
     const show = () => { updateChannelUI(); updateCycleStatus(); };
     if (uiDelaySec > 0.02) setTimeout(show, uiDelaySec * 1000); else show();
   }
 
   function switchPattern() {
-    const emu = state.emu;
-    const delay = Math.max(0, (emu.samplesPlayed - playPos()) / SAMPLE_RATE);
+    const delay = Math.max(0, (state.emu.samplesPlayed - playPos()) / SAMPLE_RATE);
     applyPattern(nextPattern(), delay);
   }
 
@@ -276,14 +303,20 @@
 
   function resetCycleBoundary() { cycle.nextB = null; }
 
-  // Song starts over (new track / stop): first pass plays all channels again
+  // Turn every unit of the shown kind back on (the caller applies it to the emulator)
+  function allUnitsOn() {
+    if (state.instMode) inst.setMask(-1, MAX_INST_UNITS);
+    else state.enabled = state.enabled.map(() => true);
+  }
+
+  // Song starts over (new track / stop): first pass plays everything again
   function restartCycle() {
     if (!cycleActive()) return;
     cycle.key = '';
     cycle.current = 0;
     cycle.idx = -1;
     cycle.bag = [];
-    state.enabled = state.enabled.map(() => true);
+    allUnitsOn();
     updateCycleStatus();
   }
 
@@ -291,7 +324,7 @@
     cycle.current = 0;
     cycle.idx = -1;
     cycle.bag = [];
-    if (restoreAll) setAll(true);
+    if (restoreAll) { allUnitsOn(); applyMute(); }
     updateCycleStatus();
   }
 
@@ -308,10 +341,13 @@
     updateCycleStatus();
   }
 
-  const chList = (mask) => {
+  const unitList = (mask) => {
     const out = [];
-    for (let v = 0; v < 8; v++) if (mask & (1 << v)) out.push(v + 1);
-    return out.join('+');
+    for (let v = 0; v < cycle.n; v++) {
+      if (!(mask & (1 << v))) continue;
+      out.push(state.instMode ? inst.label(inst.list[v]) : v + 1);
+    }
+    return (state.instMode ? '' : 'ch ') + out.join('+');
   };
 
   function updateCycleStatus() {
@@ -320,12 +356,13 @@
     const r = state.analysis && state.analysis.result;
     const noLoop = $('repeatMode').value === 'game' && r && r.type !== 'loop';
     if (noLoop) { el.textContent = t('ループが検出できないため切り替えられません'); return; }
-    const progress = $('cycleMode').value === 'random'
-      ? t('ランダム・一巡まであと {n}', { n: cycle.bag.length })
-      : `${cycle.idx + 1}/${cycle.list.length}`;
+    let progress;
+    if (cycle.randomSubsets) progress = t('ランダムな組み合わせ・{n} 回目', { n: cycle.idx + 1 });
+    else if ($('cycleMode').value === 'random') progress = t('ランダム・一巡まであと {n}', { n: cycle.bag.length });
+    else progress = `${cycle.idx + 1}/${cycle.list.length}`;
     el.textContent = cycle.current
-      ? `ch ${chList(cycle.current)}（${progress}）`
-      : t('1 周目は全チャネル、次のループから切り替えます');
+      ? `${unitList(cycle.current)}（${progress}）`
+      : t(state.instMode ? '1 周目は全音色、次のループから切り替えます' : '1 周目は全チャネル、次のループから切り替えます');
   }
 
   // ---------- audio ----------

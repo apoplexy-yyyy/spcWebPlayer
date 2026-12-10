@@ -82,6 +82,13 @@
 
     all() { return [...this.list, ...this.silent]; }
 
+    label(src) { return srcLabel(src); }
+
+    // Set ON/OFF from a bit mask over the first n sounding instruments (the rest stay ON); no callbacks
+    setMask(mask, n) {
+      this.list.forEach((src, i) => this.on.set(src, i >= n || !!(mask & (1 << i))));
+    }
+
     toggle(src) { this.on.set(src, !this.on.get(src)); this.changed(); }
 
     solo(src) {
