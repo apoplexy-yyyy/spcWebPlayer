@@ -268,7 +268,7 @@
         const v = spu.v[i];
         const vol = Math.max(Math.abs(v.curL), Math.abs(v.curR)) >> 1;
         const level = v.phase ? Math.min(255, (v.env * vol) / 4194304 | 0) : 0;
-        const pitch = v.pitch, addr = v.start >> 3;
+        const pitch = v.pitch, addr = v.src; // the instrument it is playing (start may already point to the next note)
         out[p++] = pitch & 0xff;
         out[p++] = pitch >> 8;
         out[p++] = addr & 0xff;

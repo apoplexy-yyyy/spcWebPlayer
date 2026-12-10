@@ -140,6 +140,8 @@
       this.mode = 'mix';
       this.group = 'channel';   // 'channel' | 'sample' (color / lanes by instrument)
       this.legendEl = opts.legend || null;
+      this.srcOn = null;        // optional (src) => bool: dim notes of instruments that are OFF
+      this.srcOnKey = '';
       this.renderKey = '';
       this.view = { t0: 0, t1: 1 };
       this.data = null;
@@ -197,7 +199,7 @@
       const V = this.voices, FRAME_SEC = this.frameSec, PERC_ROW = this.percRow, PERC_H = this.percH, LANE_HEIGHT = this.laneH;
       this.data = data;
       this.view = { t0, t1 };
-      const key = [data.version, enabled.join(), this.mode, this.group, t0.toFixed(3), t1.toFixed(3), this.width].join('|');
+      const key = [data.version, enabled.join(), this.srcOnKey, this.mode, this.group, t0.toFixed(3), t1.toFixed(3), this.width].join('|');
       if (key === this.renderKey) return;
       if (this.wantHeight() !== this.height) this.layout(); // instrument lanes grow as the song is scanned
       this.renderKey = key;
@@ -245,7 +247,7 @@
       const fStart = Math.max(0, Math.floor(f0)), fEnd = Math.min(data.count, Math.ceil(f1) + 1);
 
       for (let v = 0; v < V; v++) {
-        const dim = enabled[v] ? 1 : 0.18;
+        const chDim = enabled[v] ? 1 : 0.18;
         let run = null;
         const flush = (fe) => {
           // which lane / color: the channel, or the instrument it is playing
@@ -260,6 +262,7 @@
           const { lo, hi } = this.laneRange(this.mode === 'mix' ? null : lane, insts);
           const g = this.geometry(lo, hi, this.mode === 'mix' ? 0 : lane);
           const rowH = g.plotH / (hi - lo + 1);
+          const dim = insts && this.srcOn ? (this.srcOn(run.src) ? 1 : 0.18) : chDim;
           const x = (run.f - f0) * pxPerFrame;
           const wid = Math.max(1, (fe - run.f) * pxPerFrame - (pxPerFrame > 3 ? 1 : 0));
           const a = (0.35 + 0.65 * Math.sqrt(run.lv / 255)) * dim;
@@ -452,5 +455,5 @@
     return `${m}:${s.toFixed(1).padStart(4, '0')}`;
   }
 
-  global.SPCRoll = { RollData, PianoRoll };
+  global.SPCRoll = { RollData, PianoRoll, instColor };
 })(window);

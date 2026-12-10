@@ -94,6 +94,7 @@
       this.viz = [];
       for (let i = 0; i < 8; i++) this.viz.push(new Int16Array(VIZ_SIZE));
       this.vizPos = 0;
+      this.instGain = null; // optional Map srcn -> gain (instrument ON/OFF); overrides the channel gain
       this.onKeyOn = null; // optional callback(voice, srcn) used by the song scanner
       this.reset();
     }
@@ -343,7 +344,8 @@
         prevOut = output;
         this.viz[i][vp] = output;
 
-        const g = this.gain[i];
+        let g = this.gain[i];
+        if (this.instGain) { const ig = this.instGain.get(regs[base | 4]); if (ig !== undefined) g = ig; }
         if ((this.muteMask & v.bit) || g <= 0) {
           v.level = 0;
         } else {

@@ -32,6 +32,7 @@
       this.adsr1 = 0; this.adsr2 = 0;
       this.phase = PH_OFF; this.env = 0; this.envCnt = 0;
       this.counter = 0; this.idx = 0; this.flags = 0;
+      this.src = 0;   // sample address >> 3 at the last key-on (the instrument this voice plays)
       this.buf = new Int16Array(28);
       this.h0 = 0; this.h1 = 0; this.h2 = 0; this.h3 = 0; // last 4 samples (h3 newest)
       this.old = 0; this.older = 0;
@@ -56,6 +57,7 @@
       this.rbase = 0; this.rcur = 0; this.rphase = 0; this.rinL = 0; this.rinR = 0; this.routL = 0; this.routR = 0;
       this.muteMask = 0;
       this.gain = new Float32Array(VOICES).fill(1);
+      this.instGain = null; // optional Map src -> gain (instrument ON/OFF); overrides the channel gain
       this.viz = null;    // optional Int16Array ring per voice (not part of saved state)
       this.vizPos = 0;    // samples generated so far (= ring write position)
       this.onKeyOn = null; // optional callback(voice, startAddr, samplePos) used by the song scanner
@@ -151,6 +153,7 @@
         if (!(bits & (1 << i))) continue;
         const v = this.v[i];
         v.addr = v.start;
+        v.src = v.start >> 3;
         v.counter = 0; v.idx = 0;
         v.old = 0; v.older = 0; v.h0 = v.h1 = v.h2 = v.h3 = 0;
         v.phase = PH_ATTACK; v.env = 0; v.envCnt = 0;
@@ -351,8 +354,9 @@
           if (++v.idx >= 28) { v.idx = 0; this.nextBlock(v); }
         }
         const vl = this.volume(v, v.volL, false), vr = this.volume(v, v.volR, true);
-        if (this.muteMask & v.bit) { v.level = 0; continue; }
-        const g = this.gain[i];
+        let g = this.gain[i];
+        if (this.instGain) { const ig = this.instGain.get(v.src); if (ig !== undefined) g = ig; }
+        if ((this.muteMask & v.bit) || g <= 0) { v.level = 0; continue; }
         let l = (s * vl) >> 15, r = (s * vr) >> 15;
         if (g !== 1) { l = (l * g) | 0; r = (r * g) | 0; }
         dryL += l; dryR += r;

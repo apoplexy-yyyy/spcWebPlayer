@@ -170,3 +170,6 @@ main > *, .player > * { min-width: 0; }
 .seg[hidden] { display: none; }
 .ch.unused { opacity: .35; filter: grayscale(1); }
 .instChip.silent { color: var(--muted); border-left-color: #555; opacity: .6; }
+.channels[hidden] { display: none; }
+.ch.inst .num { font-size: 13px; letter-spacing: -.02em; }
+.instruments .instEmpty { grid-column: 1 / -1; }

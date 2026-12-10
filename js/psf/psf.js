@@ -136,6 +136,7 @@
       this.tmp = new Int32Array(2);
       this.muteMask = 0;
       this.gains = new Float32Array(24).fill(1);
+      this.instGain = null;
       this.reset();
     }
 
@@ -151,6 +152,7 @@
       psx.spu.muteMask = this.muteMask;
       psx.spu.gain.set(this.gains);
       psx.spu.viz = this.viz;
+      psx.spu.instGain = this.instGain;
       this.psx = psx;
       this.samplesPlayed = 0;
       if (!this.snaps[0]) this.snaps[0] = this.saveState();
@@ -170,10 +172,12 @@
 
     setMuteMask(mask) { this.muteMask = mask; this.psx.spu.muteMask = mask; }
     setGains(g) { this.gains.set(g); this.psx.spu.gain.set(g); }
+    setInstGains(map) { this.instGain = map; this.psx.spu.instGain = map; }
+    voiceSrc(i) { return this.psx.spu.v[i].src; }
 
     saveState() {
       const psx = this.psx;
-      return cloneState({ psx: Object.assign({}, psx, { spu: null }), spu: Object.assign({}, psx.spu, { viz: null, onKeyOn: null }), samples: this.samplesPlayed });
+      return cloneState({ psx: Object.assign({}, psx, { spu: null }), spu: Object.assign({}, psx.spu, { viz: null, onKeyOn: null, instGain: null }), samples: this.samplesPlayed });
     }
 
     loadState(s) {
@@ -187,6 +191,7 @@
       spu.muteMask = this.muteMask;
       spu.gain.set(this.gains);
       spu.viz = this.viz;
+      spu.instGain = this.instGain;
       this.psx = psx;
       this.samplesPlayed = c.samples;
     }

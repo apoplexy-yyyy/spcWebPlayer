@@ -81,6 +81,18 @@
   const QUIET_GAIN = 0.2; // level of OFF channels while "OFF を小さく鳴らす" is on
 
   function setMuteFromEnabled() {
+    if (state.instMode) {
+      // only the instrument switches apply; every channel plays at 100%
+      if (state.emu) {
+        state.emu.setGains(state.enabled.map(() => 1));
+        state.emu.setMuteMask(0);
+        state.emu.setInstGains(inst.gains(state.quietOff, QUIET_GAIN));
+      }
+      roll.srcOnKey = inst.onKey() + (state.quietOff ? 'q' : '');
+      return;
+    }
+    if (roll) { roll.srcOn = null; roll.srcOnKey = ''; }
+    if (state.emu) state.emu.setInstGains(null);
     let mask = 0;
     const gains = state.chVol.map((v, i) => {
       const g = v / 100;
@@ -144,6 +156,39 @@
     }
   }
 
+  // ---------- instrument mode ("音色ごと": ON/OFF by instrument instead of by channel) ----------
+  let inst = null;
+  function setInstMode(on) {
+    state.instMode = on;
+    $('channels').hidden = on;
+    $('instruments').hidden = !on;
+    updateUnitLabels();
+    if (on && cycle.current) stopCycle(true); // channel shuffle works on channels only
+    updateCycleControls();
+    roll.srcOn = on ? (src) => inst.isOn(src) : null;
+    if (on) inst.sync(state.rollData);
+    setMuteFromEnabled();
+  }
+
+  // Panel title and step buttons follow the ON/OFF unit (channel / instrument)
+  function updateUnitLabels() {
+    const on = state.instMode;
+    $('chTitle').textContent = t(on ? '音色' : 'チャンネル');
+    $('prevCh').textContent = t(on ? '◀ 前の音色' : '◀ 前のチャンネル');
+    $('nextCh').textContent = t(on ? '次の音色 ▶' : '次のチャンネル ▶');
+    $('prevCh').title = t(on ? '1 つ前の音色をソロにします' : '鳴っていないチャンネルは飛ばして、1 つ前のチャンネルをソロにします');
+    $('nextCh').title = t(on ? '1 つ次の音色をソロにします' : '鳴っていないチャンネルは飛ばして、1 つ次のチャンネルをソロにします');
+  }
+
+  function updateCycleControls() {
+    const off = $('repeatMode').value === 'once' || state.instMode;
+    $('cycleMode').disabled = off;
+    $('cyclePattern').disabled = off;
+    updateCycleStatus();
+  }
+
+  const ALL_ON = new Array(8).fill(true);
+
   // ---------- channel pattern cycling ----------
   // Each loop iteration (or each restart) switches to the next channel ON/OFF pattern.
   const cycle = {
@@ -156,7 +201,7 @@
   };
 
   function cycleActive() {
-    return $('cycleMode').value !== 'off' && $('repeatMode').value !== 'once';
+    return !state.instMode && $('cycleMode').value !== 'off' && $('repeatMode').value !== 'once';
   }
 
   function usedChannels() {
@@ -251,9 +296,7 @@
   }
 
   function onCycleSettingsChanged() {
-    const once = $('repeatMode').value === 'once';
-    $('cycleMode').disabled = once;
-    $('cyclePattern').disabled = once;
+    updateCycleControls();
     cycle.key = '';
     if (!cycleActive()) {
       if (cycle.current) stopCycle(true);
@@ -415,6 +458,7 @@
     const token = state.anaToken;
     state.analysis = { pos: 0, result: null };
     state.rollData = new RollData();
+    inst.reset();
 
     const onData = (d) => {
       if (token !== state.anaToken) return;
@@ -710,15 +754,18 @@
       if (l) mark.style.left = (l.start / dur) * 100 + '%';
 
       const voices = emu.dsp.voices;
+      const instLv = state.instMode ? new Map() : null;
       for (let i = 0; i < 8; i++) {
         const c = channelEls[i];
         const lv = state.playing && !state.seeking ? Math.min(1, Math.sqrt(voices[i].level / 12000)) : 0;
         voices[i].level = 0;
+        if (instLv) { const src = emu.voiceSrc(i); if (lv > (instLv.get(src) || 0)) instLv.set(src, lv); }
         c.shown = Math.max(lv, c.shown * 0.85);
         c.bar.style.height = (c.shown * 100).toFixed(1) + '%';
       }
+      if (instLv) { inst.sync(state.rollData); inst.meter(instLv); }
       if (state.vizTab === 'fft') {
-        if (!state.seeking) spectro.update(emu.dsp, pos, state.enabled);
+        if (!state.seeking) spectro.update(emu.dsp, pos, state.instMode ? ALL_ON : state.enabled);
       } else if (state.rollData) {
         const playSec = state.seeking ? parseFloat(seek.value) : shown;
         const zoom = parseFloat($('zoom').value);
@@ -757,9 +804,12 @@
       $('groupCh').classList.toggle('active', g === 'channel');
       $('groupInst').classList.toggle('active', g === 'sample');
       roll.setGroup(g);
+      setInstMode(g === 'sample');
     };
     $('groupCh').addEventListener('click', () => setGroup('channel'));
     $('groupInst').addEventListener('click', () => setGroup('sample'));
+    inst = new window.InstPanel($('instruments'), () => setMuteFromEnabled());
+    updateUnitLabels();
     roll.onSeek = (sec) => { if (state.emu) seekTo(Math.min(Math.max(0, sec), songDuration())); };
     $('repeatMode').addEventListener('change', onCycleSettingsChanged);
     $('cycleMode').addEventListener('change', onCycleSettingsChanged);
@@ -799,10 +849,10 @@
     $('stop').addEventListener('click', stop);
     $('prev').addEventListener('click', () => selectTrack(state.index - 1, state.playing));
     $('next').addEventListener('click', () => selectTrack(state.index + 1, state.playing));
-    $('allOn').addEventListener('click', () => setAll(true));
-    $('prevCh').addEventListener('click', () => stepSolo(-1));
-    $('nextCh').addEventListener('click', () => stepSolo(1));
-    $('allOff').addEventListener('click', () => setAll(false));
+    $('allOn').addEventListener('click', () => (state.instMode ? inst.setAll(true) : setAll(true)));
+    $('prevCh').addEventListener('click', () => (state.instMode ? inst.step(-1) : stepSolo(-1)));
+    $('nextCh').addEventListener('click', () => (state.instMode ? inst.step(1) : stepSolo(1)));
+    $('allOff').addEventListener('click', () => (state.instMode ? inst.setAll(false) : setAll(false)));
     $('quietOff').addEventListener('click', () => setQuietOff(!state.quietOff));
     const PAGE_URL = 'https://apoplexy-yyyy.github.io/spcWebPlayer/';
     const shareUrl = () => PAGE_URL + (window.I18N.lang === 'en' ? '?lang=en' : '');
@@ -827,6 +877,8 @@
       if (state.index < 0) $('title').textContent = t('ファイル未選択');
       updateAnalysisUI();
       if (roll) { roll.renderKey = ''; }
+      inst.relabel();
+      updateUnitLabels();
     });
     if (state.index < 0) $('title').textContent = t('ファイル未選択');
     $('volume').addEventListener('input', (e) => {
@@ -853,7 +905,7 @@
     document.addEventListener('keydown', (e) => {
       if (e.target.tagName === 'SELECT') return;
       if (e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && e.target.type !== 'range') return;
-      const m = /^Digit([0-8])$/.exec(e.code);
+      const m = !state.instMode && /^Digit([0-8])$/.exec(e.code);
       if (m) {
         const n = parseInt(m[1], 10);
         if (n === 0) setAll(true);
