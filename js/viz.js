@@ -2,7 +2,6 @@
 (function (global) {
   'use strict';
 
-  const SAMPLE_RATE = 32000;
   const COLORS = ['#ff5d5d', '#ffa94d', '#ffe14d', '#6ee26e', '#4dd8e8', '#5d8bff', '#b26bff', '#ff6bcb'];
   const RGB = COLORS.map((c) => [1, 3, 5].map((i) => parseInt(c.substr(i, 2), 16)));
   const F_MIN = 32.703; // C1
@@ -10,7 +9,6 @@
   const COL_RATE = 30;  // columns per second
   const COL_W = 2;      // pixels per column
   const MIX_HEIGHT = 360;
-  const LANE_HEIGHT = 56;
   const DB_RANGE = 54;
 
   class FFT {
@@ -71,8 +69,8 @@
   }
 
   // Maps FFT bins onto `rows` log-spaced rows (row 0 = lowest pitch)
-  function buildRowMap(rows, n) {
-    const binHz = SAMPLE_RATE / n;
+  function buildRowMap(rows, n, sampleRate) {
+    const binHz = sampleRate / n;
     const lo = new Int32Array(rows), hi = new Int32Array(rows), pos = new Float32Array(rows);
     const freq = (r) => F_MIN * Math.pow(2, (r / rows) * OCTAVES);
     for (let r = 0; r < rows; r++) {
@@ -100,7 +98,13 @@
   }
 
   class Spectrogram {
-    constructor(axis, canvas, overlay) {
+    // opts: { voices, colors, sampleRate, laneHeight } (defaults: the SNES S-DSP)
+    constructor(axis, canvas, overlay, opts = {}) {
+      this.voices = opts.voices || 8;
+      this.colors = opts.colors || COLORS;
+      this.rgb = this.colors.map((c) => [1, 3, 5].map((i) => parseInt(c.substr(i, 2), 16)));
+      this.sampleRate = opts.sampleRate || 32000;
+      this.laneHeight = opts.laneHeight || 56;
       this.axis = axis;
       this.canvas = canvas;
       this.overlay = overlay;
@@ -128,7 +132,8 @@
 
     layout() {
       const w = Math.max(100, Math.floor(this.canvas.parentElement.clientWidth));
-      const h = this.mode === 'mix' ? MIX_HEIGHT : LANE_HEIGHT * 8;
+      const LANE_HEIGHT = this.laneHeight;
+      const h = this.mode === 'mix' ? MIX_HEIGHT : LANE_HEIGHT * this.voices;
       for (const c of [this.canvas, this.overlay]) {
         c.width = w; c.height = h; c.style.height = h + 'px';
       }
@@ -145,7 +150,7 @@
     }
 
     getMap(rows) {
-      if (!this.maps[rows]) this.maps[rows] = buildRowMap(rows, this.fft.n);
+      if (!this.maps[rows]) this.maps[rows] = buildRowMap(rows, this.fft.n, this.sampleRate);
       return this.maps[rows];
     }
 
@@ -158,7 +163,7 @@
     drawAxis() {
       const a = this.axis.getContext('2d');
       const o = this.overlay.getContext('2d');
-      const h = this.height, w = this.width;
+      const h = this.height, w = this.width, LANE_HEIGHT = this.laneHeight;
       a.clearRect(0, 0, 44, h);
       o.clearRect(0, 0, w, h);
       a.font = '11px system-ui, sans-serif';
@@ -178,10 +183,10 @@
           }
         }
       } else {
-        a.font = 'bold 13px system-ui, sans-serif';
-        for (let c = 0; c < 8; c++) {
+        a.font = `bold ${LANE_HEIGHT < 40 ? 11 : 13}px system-ui, sans-serif`;
+        for (let c = 0; c < this.voices; c++) {
           const y0 = c * LANE_HEIGHT;
-          a.fillStyle = COLORS[c];
+          a.fillStyle = this.colors[c];
           a.fillText(String(c + 1), 18, y0 + LANE_HEIGHT / 2);
           if (c > 0) {
             o.strokeStyle = 'rgba(255,255,255,.18)';
@@ -193,8 +198,9 @@
       }
     }
 
-    // pos: current playback position (samples). enabled: array of 8 booleans.
+    // dsp: { viz: Int16Array ring per voice, vizPos }. pos: playback position (samples). enabled: bool per voice.
     update(dsp, pos, enabled) {
+      const SAMPLE_RATE = this.sampleRate, LANE_HEIGHT = this.laneHeight, RGB = this.rgb, V = this.voices;
       const spc = SAMPLE_RATE / COL_RATE;
       if (this.lastPos === null || pos < this.lastPos - spc || pos - this.lastPos > SAMPLE_RATE * 30) {
         if (this.lastPos !== null) this.reset();
@@ -218,7 +224,7 @@
       if (this.mode === 'mix') {
         const rows = MIX_HEIGHT, map = this.getMap(rows), vals = this.rowsMix;
         const acc = new Float32Array(rows * 3);
-        for (let c = 0; c < 8; c++) {
+        for (let c = 0; c < V; c++) {
           if (!this.fft.magnitudes(dsp.viz[c], end, this.mag)) continue;
           sampleRows(this.mag, map, rows, vals);
           const g = enabled[c] ? 1 : 0.15, [cr, cg, cb] = RGB[c];
@@ -237,7 +243,7 @@
         }
       } else {
         const rows = LANE_HEIGHT, map = this.getMap(rows), vals = this.rowsLane;
-        for (let c = 0; c < 8; c++) {
+        for (let c = 0; c < V; c++) {
           const active = this.fft.magnitudes(dsp.viz[c], end, this.mag);
           if (active) sampleRows(this.mag, map, rows, vals); else vals.fill(0);
           const g = enabled[c] ? 1 : 0.25, [cr, cg, cb] = RGB[c];

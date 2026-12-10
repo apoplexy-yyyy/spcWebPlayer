@@ -3,25 +3,45 @@
   'use strict';
 
   const { PSFEmu, buildImage, SAMPLE_RATE } = window.PSF;
+  const { PSFRollData, PSFScanner, FRAME_SEC } = window.PSFScan;
+  const { Spectrogram } = window.SPCViz;
+  const { PianoRoll } = window.SPCRoll;
   const t = window.I18N.t;
   const $ = (id) => document.getElementById(id);
+  const VERSION = (document.querySelector('.version') || {}).textContent || '';
   const CH = 24;
-  const QUIET_GAIN = 0.2;
-  const COLORS = Array.from({ length: CH }, (_, i) => `hsl(${Math.round((i * 360) / CH)}, 75%, 62%)`);
+  const ALL = (1 << CH) - 1;
+  const QUIET_GAIN = 0.2; // level of OFF channels while "OFF を小さく鳴らす" is on
+  const MAX_ENUM = 12;    // above this many channels, "every combination" picks random subsets
+
+  // 24 evenly spaced hues, as hex (the roll and FFT views need hex colors)
+  function hslHex(h, s, l) {
+    const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+    const f = (n) => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))));
+    return '#' + [f(0), f(8), f(4)].map((x) => x.toString(16).padStart(2, '0')).join('');
+  }
+  const COLORS = Array.from({ length: CH }, (_, i) => hslHex((i * 360) / CH, 0.75, 0.62));
 
   const state = {
     ctx: null, node: null, gain: null,
     emu: null, playing: false,
     enabled: new Array(CH).fill(true),
+    chVol: new Array(CH).fill(100), // per-channel volume (%)
     quietOff: false,
-    playlist: [],       // { name, buffer }
+    playlist: [],       // { name, buffer, title }
     libs: new Map(),    // lower-case name -> ArrayBuffer (every dropped file)
     index: -1,
     sync: null, lastPos: 0,
     seeking: false, seekToken: 0, seekDragging: false,
     loadToken: 0,
+    analysis: null, anaToken: 0, worker: null,
+    rollData: null,
+    vizTab: 'roll',
     rs: { pos: 0, ratio: 1, prevL: 0, prevR: 0, curL: 0, curR: 0, tl: new Float32Array(1), tr: new Float32Array(1) },
   };
+
+  let spectro = null;
+  let roll = null;
 
   // ---------- channels ----------
   const channelEls = [];
@@ -35,24 +55,40 @@
         `<button class="soloBtn" title="${t('ソロ')}">S</button>` +
         `<div class="num">${i + 1}</div>` +
         `<div class="meter"><i></i></div>` +
-        `<button class="toggle">ON</button>`;
+        `<button class="toggle">ON</button>` +
+        `<input class="chVol" type="range" min="0" max="200" step="5" value="100" title="${t('音量（ダブルクリックで 100% に戻す）')}">` +
+        `<div class="chVolVal">100%</div>`;
       el.querySelector('.toggle').addEventListener('click', () => toggleChannel(i));
       el.querySelector('.meter').addEventListener('click', () => toggleChannel(i));
       el.querySelector('.soloBtn').addEventListener('click', () => soloChannel(i));
+      const vol = el.querySelector('.chVol'), volVal = el.querySelector('.chVolVal');
+      const setVol = (v) => {
+        state.chVol[i] = v;
+        vol.value = v;
+        volVal.textContent = v + '%';
+        setMuteFromEnabled();
+      };
+      vol.addEventListener('input', () => setVol(Number(vol.value)));
+      vol.addEventListener('dblclick', () => setVol(100));
+      vol.addEventListener('keydown', (e) => { if (e.key.startsWith('Arrow')) e.stopPropagation(); });
       box.appendChild(el);
       channelEls.push({ el, bar: el.querySelector('.meter i'), btn: el.querySelector('.toggle'), shown: 0 });
     }
   }
 
-  function applyMute() {
+  function setMuteFromEnabled() {
     let mask = 0;
-    const gains = state.enabled.map((on, i) => {
-      if (on) return 1;
-      if (state.quietOff) return QUIET_GAIN;
+    const gains = state.chVol.map((v, i) => {
+      const g = v / 100;
+      if (state.enabled[i]) return g;
+      if (state.quietOff) return g * QUIET_GAIN;
       mask |= 1 << i;
       return 0;
     });
     if (state.emu) { state.emu.setGains(gains); state.emu.setMuteMask(mask); }
+  }
+
+  function updateChannelUI() {
     const onCount = state.enabled.filter(Boolean).length;
     channelEls.forEach((c, i) => {
       const on = state.enabled[i];
@@ -61,6 +97,8 @@
       c.btn.textContent = on ? 'ON' : 'OFF';
     });
   }
+
+  function applyMute() { setMuteFromEnabled(); updateChannelUI(); }
   function toggleChannel(i) { state.enabled[i] = !state.enabled[i]; applyMute(); }
   function soloChannel(i) {
     const onlyThis = state.enabled.every((on, j) => on === (j === i));
@@ -72,7 +110,150 @@
     state.quietOff = on;
     $('quietOff').classList.toggle('active', on);
     $('quietOff').setAttribute('aria-pressed', on ? 'true' : 'false');
-    applyMute();
+    setMuteFromEnabled();
+  }
+
+  // ---------- channel pattern cycling ----------
+  // Each loop iteration (or each restart) switches to the next channel ON/OFF pattern.
+  const cycle = { key: '', list: [], idx: -1, bag: [], current: 0, nextB: null, randomSubsets: false, used: ALL };
+
+  function cycleActive() { return $('cycleMode').value !== 'off' && $('repeatMode').value !== 'once'; }
+  function usedChannels() { return (state.rollData && state.rollData.used) || ALL; }
+  const popcount = (m) => { let c = 0; while (m) { c += m & 1; m >>>= 1; } return c; };
+
+  function buildPatterns() {
+    const used = usedChannels();
+    const type = $('cyclePattern').value;
+    const key = used + ':' + type;
+    if (key === cycle.key) return;
+    cycle.key = key;
+    cycle.used = used;
+    cycle.randomSubsets = false;
+    const list = [];
+    const bits = [];
+    for (let v = 0; v < CH; v++) if (used & (1 << v)) bits.push(v);
+    if (type === 'solo') {
+      for (const v of bits) list.push(1 << v);
+    } else if (bits.length <= MAX_ENUM) {
+      for (let m = 1; m < (1 << bits.length); m++) {
+        let mask = 0;
+        bits.forEach((v, j) => { if (m & (1 << j)) mask |= 1 << v; });
+        list.push(mask);
+      }
+      list.sort((a, b) => popcount(a) - popcount(b) || a - b);
+    } else {
+      cycle.randomSubsets = true; // too many combinations to list
+    }
+    cycle.list = list;
+    cycle.idx = -1;
+    cycle.bag = [];
+  }
+
+  function randomSubset() {
+    let m = 0;
+    while (!m || m === cycle.current) {
+      m = 0;
+      for (let v = 0; v < CH; v++) if ((cycle.used & (1 << v)) && Math.random() < 0.5) m |= 1 << v;
+    }
+    return m;
+  }
+
+  function nextPattern() {
+    buildPatterns();
+    if (cycle.randomSubsets) { cycle.idx++; return randomSubset(); }
+    const list = cycle.list;
+    if ($('cycleMode').value === 'random') {
+      if (!cycle.bag.length) {
+        const bag = list.slice();
+        for (let i = bag.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [bag[i], bag[j]] = [bag[j], bag[i]];
+        }
+        if (bag.length > 1 && bag[bag.length - 1] === cycle.current) [bag[0], bag[bag.length - 1]] = [bag[bag.length - 1], bag[0]];
+        cycle.bag = bag;
+      }
+      const m = cycle.bag.pop();
+      cycle.idx = list.indexOf(m);
+      return m;
+    }
+    cycle.idx = (cycle.idx + 1) % list.length;
+    return list[cycle.idx];
+  }
+
+  function applyPattern(mask, uiDelaySec = 0) {
+    cycle.current = mask;
+    state.enabled = state.enabled.map((_, v) => !!(mask & (1 << v)));
+    setMuteFromEnabled();
+    const show = () => { updateChannelUI(); updateCycleStatus(); };
+    if (uiDelaySec > 0.02) setTimeout(show, uiDelaySec * 1000); else show();
+  }
+
+  function switchPattern() {
+    const delay = Math.max(0, (state.emu.samplesPlayed - playPos()) / SAMPLE_RATE);
+    applyPattern(nextPattern(), delay);
+  }
+
+  function computeNextBoundary(sp) {
+    const l = loopInfo();
+    if (!l) return null;
+    const end = Math.round(l.end * SAMPLE_RATE), len = Math.round(l.len * SAMPLE_RATE);
+    if (sp <= end) return end;
+    return end + Math.ceil((sp - end) / len) * len;
+  }
+
+  function resetCycleBoundary() { cycle.nextB = null; }
+
+  function restartCycle() {
+    if (!cycleActive()) return;
+    cycle.key = '';
+    cycle.current = 0;
+    cycle.idx = -1;
+    cycle.bag = [];
+    state.enabled = state.enabled.map(() => true);
+    updateCycleStatus();
+  }
+
+  function stopCycle(restoreAll) {
+    cycle.current = 0;
+    cycle.idx = -1;
+    cycle.bag = [];
+    if (restoreAll) setAll(true);
+    updateCycleStatus();
+  }
+
+  function onCycleSettingsChanged() {
+    const once = $('repeatMode').value === 'once';
+    $('cycleMode').disabled = once;
+    $('cyclePattern').disabled = once;
+    cycle.key = '';
+    if (!cycleActive()) {
+      if (cycle.current) stopCycle(true);
+      return;
+    }
+    resetCycleBoundary();
+    if (state.emu) applyPattern(nextPattern());
+    updateCycleStatus();
+  }
+
+  const chList = (mask) => {
+    const out = [];
+    for (let v = 0; v < CH; v++) if (mask & (1 << v)) out.push(v + 1);
+    return out.join('+');
+  };
+
+  function updateCycleStatus() {
+    const el = $('cycleStatus');
+    if (!cycleActive()) { el.textContent = ''; return; }
+    const r = state.analysis && state.analysis.result;
+    const noLoop = $('repeatMode').value === 'game' && r && r.type !== 'loop';
+    if (noLoop) { el.textContent = t('ループが検出できないため切り替えられません'); return; }
+    let progress;
+    if (cycle.randomSubsets) progress = t('ランダムな組み合わせ・{n} 回目', { n: cycle.idx + 1 });
+    else if ($('cycleMode').value === 'random') progress = t('ランダム・一巡まであと {n}', { n: cycle.bag.length });
+    else progress = `${cycle.idx + 1}/${cycle.list.length}`;
+    el.textContent = cycle.current
+      ? `ch ${chList(cycle.current)}（${progress}）`
+      : t('1 周目は全チャネル、次のループから切り替えます');
   }
 
   // ---------- audio ----------
@@ -91,14 +272,6 @@
     state.node = node;
   }
 
-  function songInfo() { return state.emu ? state.emu.image.info : null; }
-  // Length including fade, or 0 if the song has no length
-  function songTotal() {
-    const info = songInfo();
-    if (!info || !info.lengthSec) return 0;
-    return info.lengthSec + info.fadeSec;
-  }
-
   function onAudio(ev) {
     const outL = ev.outputBuffer.getChannelData(0), outR = ev.outputBuffer.getChannelData(1);
     const n = outL.length;
@@ -106,11 +279,32 @@
     if (!state.playing || !emu || state.seeking) { outL.fill(0); outR.fill(0); return; }
     const playTime = typeof ev.playbackTime === 'number' ? ev.playbackTime : state.ctx.currentTime + n / state.ctx.sampleRate;
     state.sync = { start: emu.samplesPlayed, time: playTime };
-    if (state.rs.ratio === 1) emu.renderFloat(outL, outR, n);
-    else {
+
+    // pattern switching at loop boundaries (game loop mode)
+    const cycling = cycleActive() && $('repeatMode').value === 'game';
+    if (cycling && cycle.nextB === null) cycle.nextB = computeNextBoundary(emu.samplesPlayed);
+    const checkBoundary = () => {
+      if (cycling && cycle.nextB !== null && emu.samplesPlayed >= cycle.nextB) {
+        switchPattern();
+        cycle.nextB = computeNextBoundary(emu.samplesPlayed + 1);
+      }
+    };
+
+    const startSec = emu.samplesPlayed / SAMPLE_RATE;
+    if (state.rs.ratio === 1) {
+      let off = 0;
+      while (off < n) {
+        checkBoundary();
+        let cnt = n - off;
+        if (cycling && cycle.nextB !== null) cnt = Math.max(1, Math.min(cnt, cycle.nextB - emu.samplesPlayed));
+        emu.renderFloat(outL, outR, cnt, off);
+        off += cnt;
+      }
+    } else {
       const rs = state.rs;
       for (let i = 0; i < n; i++) {
         while (rs.pos >= 1) {
+          checkBoundary();
           rs.prevL = rs.curL; rs.prevR = rs.curR;
           emu.renderFloat(rs.tl, rs.tr, 1);
           rs.curL = rs.tl[0]; rs.curR = rs.tr[0];
@@ -121,21 +315,21 @@
         rs.pos += rs.ratio;
       }
     }
-    // fade-out and end of song
-    const info = songInfo();
-    if ($('repeatMode').value !== 'endless' && info.lengthSec > 0) {
-      const endPos = emu.samplesPlayed / SAMPLE_RATE;
-      const startPos = endPos - n * state.rs.ratio / SAMPLE_RATE;
-      const len = info.lengthSec, fade = info.fadeSec, total = len + fade;
-      if (startPos >= total) {
+
+    // fade-out and end of song (when not looping like the game)
+    const ending = songEnding();
+    if ($('repeatMode').value !== 'game' && ending) {
+      const endSec = emu.samplesPlayed / SAMPLE_RATE;
+      const { len, fade } = ending;
+      if (startSec >= len + fade) {
         outL.fill(0); outR.fill(0);
         state.playing = false;
         setTimeout(onSongEnd, 0);
         return;
       }
-      if (endPos > len) {
+      if (endSec > len) {
         for (let i = 0; i < n; i++) {
-          const tt = startPos + (endPos - startPos) * (i / n);
+          const tt = startSec + (endSec - startSec) * (i / n);
           const g = tt <= len ? 1 : fade > 0 ? Math.max(0, 1 - (tt - len) / fade) : 0;
           outL[i] *= g; outR[i] *= g;
         }
@@ -143,44 +337,181 @@
     }
   }
 
-  function onSongEnd() {
-    const mode = $('repeatMode').value;
-    if (mode === 'restart') { restartTrack(true); return; }
-    if (state.index + 1 < state.playlist.length) selectTrack(state.index + 1, true);
-    else { stop(); }
+  // Where to stop when not looping: the length tag first, then the analysed loop/end point
+  function songEnding() {
+    const info = state.emu.info;
+    if (info.lengthSec > 0) return { len: info.lengthSec, fade: info.fadeSec };
+    const r = state.analysis && state.analysis.result;
+    if (r && r.type === 'loop') return { len: r.loopEnd / SAMPLE_RATE, fade: 5 };
+    if (r && r.type === 'end') return { len: r.end / SAMPLE_RATE + 1, fade: 0 };
+    return null;
   }
 
+  function loopInfo() {
+    const r = state.analysis && state.analysis.result;
+    if (!r || r.type !== 'loop') return null;
+    const start = r.loopStart / SAMPLE_RATE, end = r.loopEnd / SAMPLE_RATE;
+    return { start, end, len: end - start };
+  }
+
+  // Position on the seek bar: after the first loop, wrap back into the loop section
+  function barSec(sec) {
+    const l = loopInfo();
+    if (l && sec >= l.end) return l.start + ((sec - l.start) % l.len);
+    return sec;
+  }
+
+  // ---------- background analysis ----------
+  function stopAnalysis() {
+    state.anaToken++;
+    if (state.worker) { state.worker.terminate(); state.worker = null; }
+    state.analysis = null;
+    state.rollData = null;
+    $('loopMark').hidden = true;
+    $('anaStatus').textContent = '';
+  }
+
+  function startAnalysis(image, emu) {
+    stopAnalysis();
+    const token = state.anaToken;
+    state.analysis = { pos: 0, result: null };
+    state.rollData = new PSFRollData();
+    roll.renderKey = '';
+
+    const onData = (d) => {
+      if (token !== state.anaToken) return;
+      for (const s of d.snaps) if (s.k > 0 && !emu.snaps[s.k]) emu.snaps[s.k] = s.state;
+      if (d.roll && (d.roll.count || d.roll.samples.length)) state.rollData.append(d.roll);
+      state.analysis.pos = d.pos;
+      if (d.result) {
+        state.analysis.result = d.result;
+        if (state.worker) { state.worker.terminate(); state.worker = null; }
+      }
+      updateAnalysisUI();
+    };
+
+    const runInline = () => {
+      if (token !== state.anaToken) return;
+      const scanner = new PSFScanner(image);
+      let sent = 1;
+      const tick = () => {
+        if (token !== state.anaToken) return;
+        let result = null;
+        const t0 = performance.now();
+        // keep slices short: this shares the thread with audio output
+        while (!result && performance.now() - t0 < 6) result = scanner.step(SAMPLE_RATE / 50);
+        const snaps = scanner.snapshotsFrom(sent);
+        if (snaps.length) sent = snaps[snaps.length - 1].k + 1;
+        onData({ pos: scanner.position, snaps, roll: scanner.takeRoll(), result });
+        if (!result) setTimeout(tick, 4);
+      };
+      tick();
+    };
+
+    try {
+      const w = new Worker('js/psf/psf-scan-worker.js?v=' + VERSION);
+      w.onmessage = (e) => onData(e.data);
+      w.onerror = (e) => {
+        e.preventDefault();
+        w.terminate();
+        if (state.worker === w) state.worker = null;
+        runInline();
+      };
+      w.postMessage({ type: 'start', image });
+      state.worker = w;
+    } catch (e) {
+      runInline();
+    }
+    updateAnalysisUI();
+  }
+
+  function updateAnalysisUI() {
+    updateCycleStatus();
+    const a = state.analysis;
+    const el = $('anaStatus');
+    if (!a) { el.textContent = ''; return; }
+    const r = a.result;
+    if (!r) {
+      el.textContent = t('曲を解析中… {t} まで計算済み', { t: fmt(a.pos / SAMPLE_RATE) });
+    } else if (r.type === 'loop') {
+      const l = loopInfo();
+      el.textContent = t('ループ: {a} → {b}（1ループ {len}）', { a: fmt(l.start), b: fmt(l.end), len: fmt(l.len) });
+    } else if (r.type === 'end') {
+      el.textContent = t('ループなし（{t} で終了）', { t: fmt(r.end / SAMPLE_RATE) });
+    } else {
+      el.textContent = t('ループを検出できませんでした（{t} まで計算済み）', { t: fmt(r.scanned / SAMPLE_RATE) });
+    }
+  }
+
+  // Audible playback position in emulator samples
   function playPos() {
     const emu = state.emu;
     if (!emu) return 0;
     if (state.playing && state.sync && !state.seeking) {
       const ctx = state.ctx;
       const lat = ctx.outputLatency || ctx.baseLatency || 0;
-      const p = state.sync.start + (ctx.currentTime - lat - state.sync.time) * SAMPLE_RATE;
-      state.lastPos = Math.max(0, Math.min(p, emu.samplesPlayed));
+      let pos = state.sync.start + (ctx.currentTime - lat - state.sync.time) * SAMPLE_RATE;
+      if (pos > emu.samplesPlayed) pos = emu.samplesPlayed;
+      if (pos < state.lastPos) pos = state.lastPos;
+      state.lastPos = pos;
     }
     return state.lastPos;
   }
 
+  function onSongEnd() {
+    if ($('repeatMode').value === 'restart') {
+      state.emu.restart();
+      resetPosition();
+      if (cycleActive()) applyPattern(nextPattern());
+      else applyMute();
+      state.playing = true;
+      updateTransport();
+    } else if (state.index < state.playlist.length - 1) {
+      selectTrack(state.index + 1, true);
+    } else {
+      state.playing = false;
+      state.emu.restart();
+      resetPosition();
+      applyMute();
+      updateTransport();
+    }
+  }
+
+  function resetPosition(pos = 0) {
+    resetCycleBoundary();
+    state.sync = null;
+    state.lastPos = pos;
+    state.rs.pos = 0;
+    if (spectro) spectro.reset();
+  }
+
+  // ---------- playback control ----------
   function play() {
     if (!state.emu) return;
     ensureAudio();
     state.ctx.resume();
+    state.sync = null;
     state.playing = true;
     updateTransport();
   }
-  function pause() { state.playing = false; state.sync = null; updateTransport(); }
-  function stop() {
+
+  function pause() {
+    playPos();
     state.playing = false;
-    if (state.emu) { state.emu.loadState(state.emu.snaps[0]); state.lastPos = 0; }
     state.sync = null;
     updateTransport();
   }
-  function restartTrack(keepPlaying) {
+
+  function stop() {
     if (!state.emu) return;
-    state.emu.loadState(state.emu.snaps[0]);
-    state.lastPos = 0; state.sync = null;
-    state.playing = keepPlaying;
+    state.seekToken++;
+    state.seeking = false;
+    state.playing = false;
+    state.emu.restart();
+    resetPosition();
+    restartCycle();
+    applyMute();
+    $('seekStatus').textContent = '';
     updateTransport();
   }
 
@@ -229,6 +560,8 @@
     const token = ++state.loadToken;
     const item = state.playlist[i];
     state.playing = false;
+    state.seekToken++;
+    state.seeking = false;
     state.index = i;
     hideError();
     let image;
@@ -236,6 +569,7 @@
       image = await buildImage(item.buffer, async (name) => state.libs.get(String(name).toLowerCase()) || null);
     } catch (e) {
       if (token !== state.loadToken) return;
+      stopAnalysis();
       state.emu = null;
       showError(e.message);
       $('title').textContent = item.name;
@@ -245,29 +579,42 @@
       return;
     }
     if (token !== state.loadToken) return;
-    state.emu = new PSFEmu(image);
-    state.lastPos = 0; state.sync = null; state.rs.pos = 0;
+    const emu = new PSFEmu(image, { viz: true });
+    state.emu = emu;
+    resetPosition();
+    restartCycle();
     channelEls.forEach((c) => { c.shown = 0; });
     applyMute();
     const info = image.info;
     item.title = info.title || item.name;
     $('title').textContent = item.title;
     $('meta').textContent = [info.game, info.artist, info.year, info.psfby && ('PSF: ' + info.psfby)].filter(Boolean).join(' ／ ');
-    const total = songTotal();
-    $('length').textContent = total ? fmt(total) : '--:--';
-    $('seek').max = String(total || 600);
+    $('length').textContent = info.lengthSec ? fmt(info.lengthSec + info.fadeSec) : '--:--';
+    $('seekStatus').textContent = '';
+    startAnalysis(image, emu);
     renderPlaylist();
     updateTransport();
     if (autoplay) play();
   }
 
   // ---------- seeking ----------
+  function songDuration() {
+    const emu = state.emu;
+    if (!emu) return 0;
+    const r = state.analysis && state.analysis.result;
+    if (r && r.type === 'loop') return r.loopEnd / SAMPLE_RATE;
+    if (r && r.type === 'end') return r.end / SAMPLE_RATE + 1;
+    const info = emu.info;
+    const len = info.lengthSec ? info.lengthSec + info.fadeSec : 60;
+    const analysed = state.analysis ? state.analysis.pos / SAMPLE_RATE : 0;
+    return Math.max(len, analysed, barSec(state.lastPos / SAMPLE_RATE));
+  }
+
   async function seekTo(sec) {
     const emu = state.emu;
     if (!emu) return;
     const token = ++state.seekToken;
-    const target = Math.max(0, Math.floor(sec * SAMPLE_RATE));
-    const wasPlaying = state.playing;
+    const target = Math.max(0, Math.round(sec * SAMPLE_RATE));
     state.seeking = true;
     emu.prepareSeek(target);
     const from = emu.samplesPlayed;
@@ -284,50 +631,106 @@
     }
     if (token !== state.seekToken) return;
     status.textContent = '';
-    state.lastPos = emu.samplesPlayed;
-    state.sync = null;
+    resetPosition(target);
     state.seeking = false;
-    state.playing = wasPlaying;
-    updateTransport();
   }
 
   // ---------- UI loop ----------
   function fmt(sec) {
     sec = Math.max(0, Math.floor(sec));
-    const m = Math.floor(sec / 60), s = sec % 60;
-    return m + ':' + String(s).padStart(2, '0');
+    return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
   }
 
   function frame() {
     const emu = state.emu;
     if (emu) {
-      const pos = state.seeking ? parseFloat($('seek').value) : playPos() / SAMPLE_RATE;
+      const pos = playPos();
+      const dur = songDuration();
+      const seek = $('seek');
+      if (Math.abs(seek.max - dur) > 0.05) seek.max = dur.toFixed(1);
+      const shown = barSec(pos / SAMPLE_RATE);
       if (!state.seekDragging) {
-        $('elapsed').textContent = fmt(pos);
-        $('seek').value = String(pos);
+        if (!state.seeking) seek.value = shown.toFixed(1);
+        $('elapsed').textContent = fmt(state.seeking ? seek.value : shown);
       }
-      const snaps = emu.snaps.length;
-      const total = parseFloat($('seek').max) || 1;
-      $('seekCached').style.width = Math.min(100, ((snaps - 1) * 10 / total) * 100) + '%';
+      const r = state.analysis && state.analysis.result;
+      $('length').textContent = r && r.type !== 'none' ? fmt(dur)
+        : emu.info.lengthSec ? fmt(emu.info.lengthSec + emu.info.fadeSec) : '--:--';
+      const cached = r ? dur : emu.snapshotSeconds;
+      $('seekCached').style.width = Math.min(100, (cached / dur) * 100) + '%';
+      const l = loopInfo();
+      const mark = $('loopMark');
+      mark.hidden = !l;
+      if (l) mark.style.left = (l.start / dur) * 100 + '%';
+
       const voices = emu.spu.v;
       for (let i = 0; i < CH; i++) {
         const c = channelEls[i];
-        const lv = Math.min(1, voices[i].level / 12000);
+        const lv = state.playing && !state.seeking ? Math.min(1, voices[i].level / 12000) : 0;
         voices[i].level = 0;
         c.shown = Math.max(lv, c.shown * 0.85);
         c.bar.style.height = (c.shown * 100).toFixed(1) + '%';
+      }
+      if (state.vizTab === 'fft') {
+        if (!state.seeking) spectro.update(emu.spu, pos, state.enabled);
+      } else if (state.rollData) {
+        const playSec = state.seeking ? parseFloat(seek.value) : shown;
+        const zoom = parseFloat($('zoom').value);
+        let t0 = 0, t1 = dur;
+        if (zoom > 0 && zoom < dur) {
+          t0 = Math.min(Math.max(0, playSec - zoom / 2), dur - zoom);
+          t1 = t0 + zoom;
+        }
+        roll.render(state.rollData, state.enabled, t0, t1);
+        roll.drawOverlay(playSec, loopInfo());
       }
     }
     requestAnimationFrame(frame);
   }
 
+  function setTab(tab) {
+    state.vizTab = tab;
+    $('tabRoll').classList.toggle('active', tab === 'roll');
+    $('tabFft').classList.toggle('active', tab === 'fft');
+    $('rollBody').hidden = tab !== 'roll';
+    $('rollEmpty').hidden = tab !== 'roll';
+    $('zoomBox').hidden = tab !== 'roll';
+    $('fftBody').hidden = tab !== 'fft';
+    $('fftBox').hidden = tab !== 'fft';
+    if (tab === 'fft') spectro.layout(); else roll.layout();
+  }
+
+  function setView(mode) {
+    $('viewMix').classList.toggle('active', mode === 'mix');
+    $('viewLanes').classList.toggle('active', mode === 'lanes');
+    spectro.setMode(mode);
+    roll.setMode(mode);
+  }
+
   function showError(msg) { const e = $('error'); e.textContent = msg; e.hidden = false; }
   function hideError() { $('error').hidden = true; }
 
+  // ---------- wiring ----------
   function init() {
     buildChannels();
+    const vizOpts = { voices: CH, colors: COLORS, laneHeight: 28 };
+    spectro = new Spectrogram($('vizAxis'), $('vizCanvas'), $('vizOverlay'), Object.assign({ sampleRate: SAMPLE_RATE }, vizOpts));
+    roll = new PianoRoll($('rollAxis'), $('rollCanvas'), $('rollOverlay'), $('rollTip'), Object.assign({ frameSec: FRAME_SEC, percRow: 2 }, vizOpts));
+    roll.onSeek = (sec) => { if (state.emu) seekTo(Math.min(Math.max(0, sec), songDuration())); };
+    $('repeatMode').addEventListener('change', onCycleSettingsChanged);
+    $('cycleMode').addEventListener('change', onCycleSettingsChanged);
+    $('cyclePattern').addEventListener('change', onCycleSettingsChanged);
+    $('tabRoll').addEventListener('click', () => setTab('roll'));
+    $('tabFft').addEventListener('click', () => setTab('fft'));
+    $('viewMix').addEventListener('click', () => setView('mix'));
+    $('viewLanes').addEventListener('click', () => setView('lanes'));
+    $('fftSize').addEventListener('change', (e) => {
+      spectro.setFFTSize(parseInt(e.target.value, 10));
+      spectro.reset();
+    });
     applyMute();
     updateTransport();
+
     $('file').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
     const drop = $('drop');
     ['dragenter', 'dragover'].forEach((ty) => document.addEventListener(ty, (e) => { e.preventDefault(); drop.classList.add('over'); }));
@@ -354,20 +757,28 @@
       if (e.code === 'Space' && state.emu) { state.playing ? pause() : play(); e.preventDefault(); }
       else if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight') && state.emu && e.target !== seek) {
         const d = e.code === 'ArrowLeft' ? -5 : 5;
-        seekTo(Math.max(0, playPos() / SAMPLE_RATE + d));
+        const target = barSec(playPos() / SAMPLE_RATE) + d;
+        seekTo(Math.min(Math.max(0, target), songDuration()));
         e.preventDefault();
       }
     });
 
     const feedback = () => { $('feedbackLink').href = 'https://docs.google.com/forms/d/e/1FAIpQLSc7MyyJaD1YJLHzS2oYbVgQaono_sFIBUAHIID68HomW41pHQ/viewform?usp=pp_url&entry.1060293604=' + encodeURIComponent(location.href); };
+    const spcLink = () => { $('toSpc').href = 'index.html' + (window.I18N.lang === 'en' ? '?lang=en' : ''); };
     feedback();
+    spcLink();
     window.I18N.onChange(() => {
       feedback();
-      channelEls.forEach((c) => { c.el.querySelector('.soloBtn').title = t('ソロ'); });
+      spcLink();
+      channelEls.forEach((c) => {
+        c.el.querySelector('.soloBtn').title = t('ソロ');
+        c.el.querySelector('.chVol').title = t('音量（ダブルクリックで 100% に戻す）');
+      });
       if (state.index < 0) $('title').textContent = t('ファイル未選択');
-      $('toSpc').href = 'index.html' + (window.I18N.lang === 'en' ? '?lang=en' : '');
+      updateAnalysisUI();
+      roll.renderKey = '';
     });
-    $('toSpc').href = 'index.html' + (window.I18N.lang === 'en' ? '?lang=en' : '');
+    if (state.index < 0) $('title').textContent = t('ファイル未選択');
     requestAnimationFrame(frame);
   }
 

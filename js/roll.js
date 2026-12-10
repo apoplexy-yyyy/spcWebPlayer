@@ -4,13 +4,10 @@
   const tr = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
 
   const { COLORS } = global.SPCViz;
-  const { FRAME, FRAME_BYTES, FLAG_NOISE, FLAG_KON } = global.SPCScan;
-  const FRAME_SEC = FRAME / 32000;
+  // The PSF page loads this file without the SPC scanner, so fall back to its constants
+  const { FRAME, FRAME_BYTES, FLAG_NOISE, FLAG_KON } = global.SPCScan || { FRAME: 320, FRAME_BYTES: 40, FLAG_NOISE: 1, FLAG_KON: 2 };
   const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
   const MIX_HEIGHT = 380;
-  const PERC_ROW = 4;            // px per channel in the percussion strip (mix view)
-  const PERC_H = PERC_ROW * 8 + 6;
-  const LANE_HEIGHT = 56;
   const BG = '#0e0f13';
 
   const noteName = (m) => {
@@ -82,7 +79,15 @@
 
   // ---------- view ----------
   class PianoRoll {
-    constructor(axis, canvas, overlay, tip) {
+    // opts: { voices, colors, frameSec, laneHeight, percRow } (defaults: the SNES S-DSP)
+    // data must provide count, version, range(), level(f,v), flags(f,v), srcn(f,v), midi(f,v)
+    constructor(axis, canvas, overlay, tip, opts = {}) {
+      this.voices = opts.voices || 8;
+      this.colors = opts.colors || COLORS;
+      this.frameSec = opts.frameSec || FRAME / 32000;
+      this.laneH = opts.laneHeight || 56;
+      this.percRow = opts.percRow || 4;           // px per channel in the percussion strip (mix view)
+      this.percH = this.percRow * this.voices + 6;
       this.axis = axis;
       this.canvas = canvas;
       this.overlay = overlay;
@@ -108,7 +113,7 @@
 
     layout() {
       const w = Math.max(100, Math.floor(this.canvas.parentElement.clientWidth));
-      const h = this.mode === 'mix' ? MIX_HEIGHT : LANE_HEIGHT * 8;
+      const h = this.mode === 'mix' ? MIX_HEIGHT : this.laneH * this.voices;
       for (const c of [this.canvas, this.overlay]) { c.width = w; c.height = h; c.style.height = h + 'px'; }
       this.axis.width = 44; this.axis.height = h; this.axis.style.height = h + 'px';
       this.width = w; this.height = h;
@@ -117,16 +122,19 @@
 
     // y position (center) of a note in the plot area [top, top + plotH]
     geometry(lo, hi, lane) {
+      const PERC_H = this.percH, LANE_HEIGHT = this.laneH;
       if (this.mode === 'mix') {
         const plotH = this.height - PERC_H;
         return { top: 0, plotH, noteH: Math.max(2, plotH / (hi - lo + 1) - 1), percTop: plotH + 4 };
       }
-      const top = lane * LANE_HEIGHT + 3, plotH = LANE_HEIGHT - 10;
+      const pad = LANE_HEIGHT < 40 ? 2 : 3;
+      const top = lane * LANE_HEIGHT + pad, plotH = LANE_HEIGHT - pad - (LANE_HEIGHT < 40 ? 5 : 7);
       return { top, plotH, noteH: Math.max(1.5, plotH / (hi - lo + 1)), percTop: top + plotH + 1 };
     }
 
-    // data: RollData, enabled: bool[8], t0/t1: visible time range (s)
+    // data: RollData, enabled: bool per voice, t0/t1: visible time range (s)
     render(data, enabled, t0, t1) {
+      const V = this.voices, FRAME_SEC = this.frameSec, PERC_ROW = this.percRow, PERC_H = this.percH, LANE_HEIGHT = this.laneH;
       this.data = data;
       this.view = { t0, t1 };
       const key = [data.version, enabled.join(), this.mode, t0.toFixed(3), t1.toFixed(3), this.width].join('|');
@@ -138,7 +146,7 @@
       ctx.fillRect(0, 0, w, h);
       const { lo, hi } = data.range();
       this.range = { lo, hi };
-      const lanes = this.mode === 'mix' ? [null] : [0, 1, 2, 3, 4, 5, 6, 7];
+      const lanes = this.mode === 'mix' ? [null] : [...Array(V).keys()];
 
       // background: black-key rows + C lines
       for (const lane of lanes) {
@@ -170,11 +178,11 @@
       const pxPerFrame = w / (f1 - f0);
       const fStart = Math.max(0, Math.floor(f0)), fEnd = Math.min(data.count, Math.ceil(f1) + 1);
 
-      for (let v = 0; v < 8; v++) {
+      for (let v = 0; v < V; v++) {
         const g = this.geometry(lo, hi, this.mode === 'mix' ? 0 : v);
         const rowH = g.plotH / (hi - lo + 1);
         const dim = enabled[v] ? 1 : 0.18;
-        const color = COLORS[v];
+        const color = this.colors[v];
         let run = null;
         const flush = (fe) => {
           const x = (run.f - f0) * pxPerFrame;
@@ -184,7 +192,7 @@
           let y, hh;
           if (run.m === null) {
             y = this.mode === 'mix' ? g.percTop + v * PERC_ROW : g.percTop;
-            hh = this.mode === 'mix' ? PERC_ROW - 1 : 4;
+            hh = this.mode === 'mix' ? Math.max(1, PERC_ROW - 1) : (LANE_HEIGHT < 40 ? 3 : 4);
           } else {
             y = g.top + (hi - run.m) * rowH + (rowH - g.noteH) / 2;
             hh = g.noteH;
@@ -213,7 +221,7 @@
 
     drawAxis(lo, hi) {
       const a = this.axis.getContext('2d');
-      const h = this.height;
+      const h = this.height, PERC_H = this.percH, LANE_HEIGHT = this.laneH;
       a.clearRect(0, 0, 44, h);
       a.textBaseline = 'middle';
       if (this.mode === 'mix') {
@@ -228,9 +236,9 @@
         a.font = '10px system-ui, sans-serif';
         a.fillText(tr('打楽器'), 4, h - PERC_H / 2);
       } else {
-        a.font = 'bold 13px system-ui, sans-serif';
-        for (let c = 0; c < 8; c++) {
-          a.fillStyle = COLORS[c];
+        a.font = `bold ${LANE_HEIGHT < 40 ? 11 : 13}px system-ui, sans-serif`;
+        for (let c = 0; c < this.voices; c++) {
+          a.fillStyle = this.colors[c];
           a.fillText(String(c + 1), 18, c * LANE_HEIGHT + LANE_HEIGHT / 2);
           if (c > 0) { a.fillStyle = 'rgba(255,255,255,.18)'; a.fillRect(0, c * LANE_HEIGHT, 44, 1); }
         }
@@ -266,19 +274,20 @@
       const data = this.data;
       if (!data || !this.range) return;
       const { t0, t1 } = this.view, { lo, hi } = this.range;
+      const FRAME_SEC = this.frameSec, PERC_ROW = this.percRow, LANE_HEIGHT = this.laneH, V = this.voices;
       const x = e.offsetX, y = e.offsetY;
       const sec = t0 + (x / this.width) * (t1 - t0);
       const f = Math.floor(sec / FRAME_SEC);
       let text = fmtTime(sec);
       if (f >= 0 && f < data.count) {
         let lane = 0, g;
-        if (this.mode === 'lanes') lane = Math.min(7, Math.floor(y / LANE_HEIGHT));
+        if (this.mode === 'lanes') lane = Math.min(V - 1, Math.floor(y / LANE_HEIGHT));
         g = this.geometry(lo, hi, lane);
         const rowH = g.plotH / (hi - lo + 1);
         const inPerc = y >= g.percTop - 1;
         const mAt = hi - (y - g.top) / rowH + 0.5;
         let best = -1, bestD = Infinity;
-        const voices = this.mode === 'lanes' ? [lane] : [0, 1, 2, 3, 4, 5, 6, 7];
+        const voices = this.mode === 'lanes' ? [lane] : [...Array(V).keys()];
         for (const v of voices) {
           if (!data.level(f, v)) continue;
           const m = data.midi(f, v);

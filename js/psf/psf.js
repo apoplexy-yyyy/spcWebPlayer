@@ -4,6 +4,7 @@
 
   const isNode = typeof module !== 'undefined' && module.exports;
   const { PSX, SAMPLE_RATE } = isNode ? require('./psx.js') : global.PSFPSX;
+  const { VOICES, VIZ_SIZE } = isNode ? require('./spu.js') : global.PSFSPU;
   const tr = (k, v) => (global.I18N ? global.I18N.t(k, v) : k);
 
   const SNAP_INTERVAL = SAMPLE_RATE * 10; // save the whole state every 10 s for seeking
@@ -127,8 +128,10 @@
   function cloneState(obj) { return (typeof structuredClone === 'function') ? structuredClone(obj) : JSON.parse(JSON.stringify(obj)); }
 
   class PSFEmu {
-    constructor(image) {
+    // opts.viz: keep per-voice output history for the FFT view
+    constructor(image, opts = {}) {
       this.image = image;
+      this.viz = opts.viz ? Array.from({ length: VOICES }, () => new Int16Array(VIZ_SIZE)) : null;
       this.snaps = [];
       this.tmp = new Int32Array(2);
       this.muteMask = 0;
@@ -147,19 +150,30 @@
       psx.r[31] = 0x80001000 | 0;
       psx.spu.muteMask = this.muteMask;
       psx.spu.gain.set(this.gains);
+      psx.spu.viz = this.viz;
       this.psx = psx;
       this.samplesPlayed = 0;
       if (!this.snaps[0]) this.snaps[0] = this.saveState();
     }
 
     get spu() { return this.psx.spu; }
+    get info() { return this.image.info; }
+
+    // Seconds of the song covered by consecutive snapshots from the start
+    get snapshotSeconds() {
+      let k = 0;
+      while (this.snaps[k + 1]) k++;
+      return (k * SNAP_INTERVAL) / SAMPLE_RATE;
+    }
+
+    restart() { this.loadState(this.snaps[0]); }
 
     setMuteMask(mask) { this.muteMask = mask; this.psx.spu.muteMask = mask; }
     setGains(g) { this.gains.set(g); this.psx.spu.gain.set(g); }
 
     saveState() {
       const psx = this.psx;
-      return cloneState({ psx: Object.assign({}, psx, { spu: null }), spu: Object.assign({}, psx.spu), samples: this.samplesPlayed });
+      return cloneState({ psx: Object.assign({}, psx, { spu: null }), spu: Object.assign({}, psx.spu, { viz: null, onKeyOn: null }), samples: this.samplesPlayed });
     }
 
     loadState(s) {
@@ -172,6 +186,7 @@
       psx.spu = spu;
       spu.muteMask = this.muteMask;
       spu.gain.set(this.gains);
+      spu.viz = this.viz;
       this.psx = psx;
       this.samplesPlayed = c.samples;
     }

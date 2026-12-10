@@ -4,6 +4,7 @@
   'use strict';
 
   const VOICES = 24;
+  const VIZ_SIZE = 32768; // per-voice output history for the FFT view (power of two, ~0.7 s)
   const FILTERS = [[0, 0], [60, 0], [115, -52], [98, -55], [122, -60]];
 
   // 4-point interpolation weights (a Gaussian-like kernel; an approximation of the real table)
@@ -55,7 +56,9 @@
       this.rbase = 0; this.rcur = 0; this.rphase = 0; this.rinL = 0; this.rinR = 0; this.routL = 0; this.routR = 0;
       this.muteMask = 0;
       this.gain = new Float32Array(VOICES).fill(1);
-      this.viz = []; // per-voice recent output (for visualization)
+      this.viz = null;    // optional Int16Array ring per voice (not part of saved state)
+      this.vizPos = 0;    // samples generated so far (= ring write position)
+      this.onKeyOn = null; // optional callback(voice, startAddr, samplePos) used by the song scanner
     }
 
     // ---------- registers ----------
@@ -153,6 +156,7 @@
         v.phase = PH_ATTACK; v.env = 0; v.envCnt = 0;
         this.decode(v);
         this.endx &= ~(1 << i);
+        if (this.onKeyOn) this.onKeyOn(i, v.start, this.vizPos);
       }
     }
 
@@ -316,9 +320,11 @@
 
       let dryL = 0, dryR = 0, revInL = 0, revInR = 0;
       let prevOut = 0;
+      const viz = this.viz, vp = this.vizPos & (VIZ_SIZE - 1);
+      this.vizPos++;
       for (let i = 0; i < VOICES; i++) {
         const v = this.v[i];
-        if (v.phase === PH_OFF && v.env === 0) { v.out = 0; prevOut = 0; this.volume(v, v.volL, false); this.volume(v, v.volR, true); continue; }
+        if (v.phase === PH_OFF && v.env === 0) { if (viz) viz[i][vp] = 0; v.out = 0; prevOut = 0; this.volume(v, v.volL, false); this.volume(v, v.volR, true); continue; }
         // pitch
         let step = v.pitch > 0x4000 ? 0x4000 : v.pitch;
         if ((this.pmon & v.bit) && i > 0) {
@@ -335,6 +341,7 @@
         this.envelope(v);
         s = (s * v.env) >> 15;
         v.out = s; prevOut = s;
+        if (viz) viz[i][vp] = s;
         // advance
         v.counter += step;
         while (v.counter >= 0x1000) {
@@ -371,7 +378,7 @@
     }
   }
 
-  const api = { SPU, VOICES };
+  const api = { SPU, VOICES, VIZ_SIZE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.PSFSPU = api;
 })(typeof window !== 'undefined' ? window : globalThis);
