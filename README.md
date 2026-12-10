@@ -23,7 +23,7 @@ node server.js
 
 ## SPC の入手先
 
-- Zophar's Domain：[トップ](https://www.zophar.net/) ／ [Final Fantasy V](https://www.zophar.net/music/nintendo-snes-spc/final-fantasy-v)
+- Zophar's Domain：[トップ](https://www.zophar.net/music) ／ [Final Fantasy V](https://www.zophar.net/music/nintendo-snes-spc/final-fantasy-v)
 - SNESmusic.org：[トップ](https://snesmusic.org/v2/) ／ [Final Fantasy V](https://snesmusic.org/v2/profile.php?profile=set&selected=14286)
 
 ## 共有と連絡先
