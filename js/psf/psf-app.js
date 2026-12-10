@@ -140,6 +140,34 @@
     }
   }
 
+  // Instrument merges made by hand ("楽器ごと"), saved per song in the browser
+  function mergeStoreKey() {
+    const item = state.playlist[state.index];
+    return item ? 'spcwp.instMerge.' + item.name : null;
+  }
+  function loadMerges() {
+    try { return JSON.parse(localStorage.getItem(mergeStoreKey()) || '[]'); } catch (e) { return []; }
+  }
+  function saveMerges(list) {
+    try {
+      if (list.length) localStorage.setItem(mergeStoreKey(), JSON.stringify(list));
+      else localStorage.removeItem(mergeStoreKey());
+    } catch (e) { /* storage unavailable: keep for this session only */ }
+  }
+  function setMerges(list) {
+    if (!state.rollData) return;
+    state.rollData.manual = list;
+    saveMerges(list);
+    roll.renderKey = '';
+    inst.sync(state.rollData);
+    setMuteFromEnabled();
+  }
+  const mergeHooks = {
+    onMerge: (srcs) => setMerges((state.rollData.manual || []).concat([srcs])),
+    onReset: () => setMerges([]),
+    hasManual: () => !!(state.rollData && state.rollData.manual && state.rollData.manual.length),
+  };
+
   // ---------- instrument mode ("音色ごと": ON/OFF by instrument instead of by channel) ----------
   let inst = null;
   function setInstMode(on) {
@@ -480,6 +508,7 @@
     state.analysis = { pos: 0, result: null };
     state.rollData = new PSFRollData();
     inst.reset();
+    state.rollData.manual = loadMerges();
     roll.renderKey = '';
 
     const onData = (d) => {
@@ -851,7 +880,7 @@
     $('groupCh').addEventListener('click', () => setGroup('channel'));
     $('groupInst').addEventListener('click', () => setGroup('sample'));
     $('groupGrp').addEventListener('click', () => setGroup('inst'));
-    inst = new window.InstPanel($('instruments'), () => setMuteFromEnabled());
+    inst = new window.InstPanel($('instruments'), () => setMuteFromEnabled(), mergeHooks);
     updateUnitLabels();
     roll.onSeek = (sec) => { if (state.emu) seekTo(Math.min(Math.max(0, sec), songDuration())); };
     $('repeatMode').addEventListener('change', onCycleSettingsChanged);

@@ -8,10 +8,16 @@
 
   class InstPanel {
     // box: container element. onChange(): called whenever ON/OFF or volume changes.
-    constructor(box, onChange) {
+    // hooks (for merging by hand in 'inst' mode): onMerge(srcs), onReset(), hasManual()
+    constructor(box, onChange, hooks = {}) {
       this.box = box;
       this.onChange = onChange;
+      this.hooks = hooks;
       this.mode = 'sample';
+      this.selecting = false;
+      this.picked = new Set();
+      this.bar = document.createElement('div');
+      this.bar.className = 'instBar';
       this.reset();
     }
 
@@ -32,8 +38,57 @@
       this.vol = new Map();  // unit key -> %
       this.cards = new Map();
       this.sig = '';
+      this.selecting = false;
+      this.picked.clear();
       this.box.innerHTML = '';
       this.sync(null);
+    }
+
+    // Toolbar for merging instruments by hand ('inst' mode only)
+    renderBar() {
+      const bar = this.bar, h = this.hooks;
+      bar.innerHTML = '';
+      bar.hidden = this.mode !== 'inst' || !h.onMerge;
+      if (bar.hidden) return;
+      const btn = (text, cls, fn, title) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn small ' + cls;
+        b.textContent = text;
+        if (title) b.title = title;
+        b.addEventListener('click', fn);
+        bar.appendChild(b);
+        return b;
+      };
+      if (this.selecting) {
+        const n = this.picked.size;
+        const go = btn(tr('選んだ {n} 個をまとめる', { n }), '', () => this.mergePicked());
+        go.disabled = n < 2;
+        btn(tr('やめる'), 'ghost', () => { this.selecting = false; this.picked.clear(); this.renderBar(); this.updateUI(); });
+        const hint = document.createElement('span');
+        hint.className = 'hint';
+        hint.textContent = tr('まとめたい楽器をクリックして選んでください');
+        bar.appendChild(hint);
+      } else {
+        btn(tr('まとめる…'), 'ghost', () => { this.selecting = true; this.picked.clear(); this.renderBar(); this.updateUI(); },
+          tr('楽器をいくつか選んで 1 つにまとめます（この曲用にブラウザに保存）'));
+        if (h.hasManual && h.hasManual()) btn(tr('自動のまとめ方に戻す'), 'ghost', () => h.onReset());
+      }
+    }
+
+    pick(key) {
+      if (this.picked.has(key)) this.picked.delete(key); else this.picked.add(key);
+      this.renderBar();
+      this.updateUI();
+    }
+
+    mergePicked() {
+      const srcs = [...this.picked].flatMap((k) => (this.byKey.get(k) || { members: [] }).members);
+      this.selecting = false;
+      this.picked.clear();
+      if (srcs.length > 1) this.hooks.onMerge(srcs);
+      this.renderBar();
+      this.updateUI();
     }
 
     // Rebuild the cards when the unit list changes (cheap when nothing changed)
@@ -54,6 +109,8 @@
       this.srcKey = new Map([...units, ...silent].flatMap((u) => u.members.map((s) => [s, u.key])));
       const { instColor } = global.SPCRoll;
       this.box.innerHTML = '';
+      this.box.appendChild(this.bar);
+      this.renderBar();
       if (!units.length) {
         const p = document.createElement('p');
         p.className = 'hint instEmpty';
@@ -102,9 +159,10 @@
 
     label(key) { const u = this.byKey.get(key); return u ? u.label : ''; }
 
-    toggle(key) { this.on.set(key, !this.on.get(key)); this.changed(); }
+    toggle(key) { if (this.selecting) { this.pick(key); return; } this.on.set(key, !this.on.get(key)); this.changed(); }
 
     solo(key) {
+      if (this.selecting) { this.pick(key); return; }
       const keys = this.list.length ? this.list : this.allKeys();
       const onlyThis = keys.every((k) => this.on.get(k) === (k === key));
       for (const k of this.allKeys()) this.on.set(k, onlyThis || k === key);
@@ -138,7 +196,9 @@
         c.el.classList.toggle('on', on);
         c.el.classList.toggle('solo', on && onCount === 1 && this.list.includes(key));
         c.btn.textContent = on ? 'ON' : 'OFF';
+        c.el.classList.toggle('picked', this.selecting && this.picked.has(key));
       }
+      this.box.classList.toggle('selecting', this.selecting);
     }
 
     // ON/OFF of the unit an instrument belongs to (unknown instruments count as ON)

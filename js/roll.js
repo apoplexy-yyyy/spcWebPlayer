@@ -30,18 +30,32 @@
   function unitsOf(data, mode) {
     if (!data) return [];
     const lang = global.I18N ? global.I18N.lang : '';
-    const ck = mode + ':' + data.version + ':' + lang;
+    const manual = data.manual || [];
+    const ck = mode + ':' + data.version + ':' + lang + ':' + JSON.stringify(manual);
     if (data.unitCache && data.unitCache.key === ck) return data.unitCache.units;
     const insts = data.instruments();
     let units;
     if (mode === 'inst') {
-      const groups = global.Timbre ? global.Timbre.cluster(insts, data.feat || {}, { env: data.env, range: (s) => rawRange(data, s) }) : insts.map((s) => [s]);
+      let groups = global.Timbre ? global.Timbre.cluster(insts, data.feat || {}, { env: data.env, range: (s) => rawRange(data, s) }) : insts.map((s) => [s]);
+      groups = applyMerges(groups, manual, insts);
       units = groups.map((m, i) => ({ key: 'g' + m[0], members: m, label: tr('楽器{n}', { n: i + 1 }), title: tr('音色：') + m.map(srcLabel).join(', ') }));
     } else {
       units = insts.map((s) => ({ key: 's' + s, members: [s], label: srcLabel(s), title: '' }));
     }
     data.unitCache = { key: ck, units };
     return units;
+  }
+
+  // Merges the user made by hand (arrays of src): every group holding one of the srcs becomes one
+  function applyMerges(groups, manual, order) {
+    const pos = new Map(order.map((s, i) => [s, i]));
+    for (const set of manual) {
+      const hit = groups.filter((g) => g.some((s) => set.includes(s)));
+      if (hit.length < 2) continue;
+      const merged = [...new Set(hit.flat())].sort((a, b) => pos.get(a) - pos.get(b));
+      groups = groups.filter((g) => !hit.includes(g)).concat([merged]);
+    }
+    return groups.sort((g, h) => pos.get(g[0]) - pos.get(h[0]));
   }
 
   // Notes an instrument actually plays (2% trimmed at each end, no padding), or null if unpitched
