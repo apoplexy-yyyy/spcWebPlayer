@@ -12,7 +12,8 @@
     gtag('config', 'G-MVDMVGFL79');
   </script>
   <title>SPC Channel Player</title>
-  <meta name="description" content="SPC ファイルをチャンネル別に ON/OFF して再生できる Web プレイヤー">
+  <meta name="description" content="スーパーファミコン（SNES）の SPC ファイルをブラウザで再生し、8 チャンネルを個別に ON/OFF・ソロ・音量調整できる Web プレイヤー。ループ検出、ピアノロール、楽器ごとの ON/OFF にも対応。">
+  <link rel="canonical" href="https://apoplexy-yyyy.github.io/spcWebPlayer/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="SPC Channel Player">
   <meta property="og:description" content="SPC ファイルをチャンネル別に ON/OFF して再生できる Web プレイヤー">
@@ -20,12 +21,12 @@
   <meta property="og:image" content="https://apoplexy-yyyy.github.io/spcWebPlayer/og.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://apoplexy-yyyy.github.io/spcWebPlayer/og.png">
-  <link rel="stylesheet" href="css/style.css?v=1.14.1">
+  <link rel="stylesheet" href="css/style.css?v=1.14.2">
 </head>
 <body>
   <header>
     <div class="headRow">
-      <h1>SPC Channel Player <span class="version">v1.14.1</span></h1>
+      <h1>SPC Channel Player <span class="version">v1.14.2</span></h1>
       <div class="headTools">
       <a class="btn small ghost toPsf" href="psf.html" id="toPsf" data-i18n>PSF 版（β）</a>
       <button id="shareX" class="btn small shareBtn" type="button" title="X でこのページを共有" data-i18n-title><span aria-hidden="true">𝕏</span> <span data-i18n>共有</span></button>
@@ -179,6 +180,37 @@
     </section>
 
     <p id="error" class="error" hidden></p>
+
+    <section class="about">
+      <h2 data-i18n>SPC Channel Player について</h2>
+      <p data-i18n>スーパーファミコン（SNES）の音楽ファイル「SPC」をブラウザだけで再生し、8 つの音源チャンネルを 1 つずつ ON/OFF して聴ける Web プレイヤーです。インストールは不要で、ファイルはサーバーに送られずブラウザの中だけで処理されます。</p>
+      <h3 data-i18n>使い方</h3>
+      <ol>
+        <li data-i18n>SPC ファイルをこのページにドラッグ＆ドロップするか、「ファイルを選択」で選びます（複数まとめて選ぶとプレイリストになります）。</li>
+        <li data-i18n>▶ で再生します。チャンネルのカードをクリックすると ON/OFF、S ボタンでそのチャンネルだけを鳴らします。</li>
+        <li data-i18n>ピアノロールで各チャンネルの音の動きを見られます。クリックするとその位置へ移動します。</li>
+      </ol>
+      <h3 data-i18n>主な機能</h3>
+      <ul>
+        <li data-i18n>チャンネルごとの ON/OFF・ソロ・音量（0〜200%）、OFF のチャンネルを小さく鳴らすモード</li>
+        <li data-i18n>曲のループ位置を自動で見つけ、ゲームと同じようにループ再生</li>
+        <li data-i18n>ピアノロールと FFT（周波数）表示。チャンネルごと・音色ごと・楽器ごとに色分け</li>
+        <li data-i18n>音色（波形データ）ごと、似た音色をまとめた楽器ごとの ON/OFF</li>
+        <li data-i18n>ループのたびにチャンネルや楽器の組み合わせを順番・ランダムに切り替え</li>
+        <li data-i18n>日本語・英語の切り替え（URL に ?lang=en を付けると英語で開きます）</li>
+      </ul>
+      <h3 data-i18n>よくある質問</h3>
+      <dl>
+        <dt data-i18n>SPC ファイルとは？</dt>
+        <dd data-i18n>スーパーファミコンの音源部（SPC700 と S-DSP）のメモリをまるごと保存したファイルです。ゲームの曲が 1 曲ずつ入っていて、音源をエミュレートすると再生できます。</dd>
+        <dt data-i18n>SPC ファイルはどこで手に入りますか？</dt>
+        <dd data-i18n>上の「SPC の入手先」にあるサイトで、ゲームごとにまとめて配布されています。</dd>
+        <dt data-i18n>ファイルはアップロードされますか？</dt>
+        <dd data-i18n>いいえ。読み込みも演奏の計算もすべてブラウザの中で行い、外部には送りません。</dd>
+        <dt data-i18n>PlayStation の曲も再生できますか？</dt>
+        <dd data-i18n>右上の「PSF 版（β）」から、PlayStation の PSF ファイル用のページを開けます。</dd>
+      </dl>
+    </section>
   </main>
 
   <footer>
@@ -189,16 +221,16 @@
     </nav>
   </footer>
 
-  <script src="js/i18n.js?v=1.14.1"></script>
-  <script src="js/smp.js?v=1.14.1"></script>
-  <script src="js/dsp.js?v=1.14.1"></script>
-  <script src="js/spc.js?v=1.14.1"></script>
-  <script src="js/timbre.js?v=1.14.1"></script>
-  <script src="js/scan.js?v=1.14.1"></script>
-  <script src="js/viz.js?v=1.14.1"></script>
-  <script src="js/roll.js?v=1.14.1"></script>
-  <script src="js/inst-panel.js?v=1.14.1"></script>
-  <script src="js/app.js?v=1.14.1"></script>
+  <script src="js/i18n.js?v=1.14.2"></script>
+  <script src="js/smp.js?v=1.14.2"></script>
+  <script src="js/dsp.js?v=1.14.2"></script>
+  <script src="js/spc.js?v=1.14.2"></script>
+  <script src="js/timbre.js?v=1.14.2"></script>
+  <script src="js/scan.js?v=1.14.2"></script>
+  <script src="js/viz.js?v=1.14.2"></script>
+  <script src="js/roll.js?v=1.14.2"></script>
+  <script src="js/inst-panel.js?v=1.14.2"></script>
+  <script src="js/app.js?v=1.14.2"></script>
   <script async src="https://adm.shinobi.jp/st/auto.js" data-admax-id="7a2e1a48a297d8ec0efe18382ec22882"></script>
 </body>
 </html>

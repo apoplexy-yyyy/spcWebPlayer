@@ -180,3 +180,10 @@ main > *, .player > * { min-width: 0; }
 .instBar .hint { margin: 0; }
 .instruments.selecting .ch.inst { cursor: pointer; }
 .ch.inst.picked { outline: 2px solid var(--accent); outline-offset: 2px; }
+.about { background: var(--panel); border-radius: 14px; padding: 18px 22px; font-size: 14px; line-height: 1.7; color: var(--muted); }
+.about h2 { margin: 0 0 8px; font-size: 17px; color: var(--text); }
+.about h3 { margin: 18px 0 6px; font-size: 15px; color: var(--text); }
+.about p, .about ol, .about ul, .about dl { margin: 0; }
+.about ol, .about ul { padding-left: 22px; }
+.about dt { color: var(--text); font-weight: 600; margin-top: 10px; }
+.about dd { margin: 2px 0 0; }

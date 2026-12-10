@@ -12,13 +12,21 @@
     gtag('config', 'G-MVDMVGFL79');
   </script>
   <title>PSF Channel Player</title>
-  <meta name="description" content="PlayStation の PSF ファイルをチャンネル別に ON/OFF して再生できる Web プレイヤー">
-  <link rel="stylesheet" href="css/style.css?v=1.14.1">
+  <meta name="description" content="PlayStation の PSF / minipsf ファイルをブラウザで再生し、24 チャンネルを個別に ON/OFF・ソロ・音量調整できる Web プレイヤー（試験版）。ループ検出、ピアノロール、楽器ごとの ON/OFF にも対応。">
+  <link rel="canonical" href="https://apoplexy-yyyy.github.io/spcWebPlayer/psf.html">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="PSF Channel Player">
+  <meta property="og:description" content="PlayStation の PSF ファイルをチャンネル別に ON/OFF して再生できる Web プレイヤー（試験版）">
+  <meta property="og:url" content="https://apoplexy-yyyy.github.io/spcWebPlayer/psf.html">
+  <meta property="og:image" content="https://apoplexy-yyyy.github.io/spcWebPlayer/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://apoplexy-yyyy.github.io/spcWebPlayer/og.png">
+  <link rel="stylesheet" href="css/style.css?v=1.14.2">
 </head>
 <body class="psfPage">
   <header>
     <div class="headRow">
-      <h1>PSF Channel Player <span class="beta">β</span> <span class="version">v1.14.1</span></h1>
+      <h1>PSF Channel Player <span class="beta">β</span> <span class="version">v1.14.2</span></h1>
       <div class="headTools">
         <a class="btn small ghost" href="index.html" id="toSpc" data-i18n>SPC 版へ</a>
         <div class="seg langSeg" role="group" aria-label="Language">
@@ -166,6 +174,36 @@
     </section>
 
     <p id="error" class="error" hidden></p>
+
+    <section class="about">
+      <h2 data-i18n>PSF Channel Player について</h2>
+      <p data-i18n>PlayStation の音楽ファイル「PSF」をブラウザだけで再生し、24 の音源チャンネルを 1 つずつ ON/OFF して聴ける Web プレイヤーです（試験版）。PlayStation の CPU と音源（SPU）を JavaScript でエミュレートしています。ファイルはサーバーに送られず、ブラウザの中だけで処理されます。</p>
+      <h3 data-i18n>使い方</h3>
+      <ol>
+        <li data-i18n>.psf / .minipsf ファイルを、参照している .psflib と一緒にこのページにドロップします（足りないファイルがあれば名前を表示します）。</li>
+        <li data-i18n>▶ で再生します。チャンネルのカードをクリックすると ON/OFF、S ボタンでそのチャンネルだけを鳴らします。</li>
+        <li data-i18n>ピアノロールの「音色ごと」「楽器ごと」を選ぶと、楽器単位で ON/OFF できます。</li>
+      </ol>
+      <h3 data-i18n>主な機能</h3>
+      <ul>
+        <li data-i18n>24 チャンネルの ON/OFF・ソロ・音量、一度も鳴らないチャンネルのグレー表示</li>
+        <li data-i18n>曲のループ位置の自動検出、曲の長さタグに合わせたフェードアウト</li>
+        <li data-i18n>ピアノロールと FFT（周波数）表示。チャンネルごと・音色ごと・楽器ごとに色分け</li>
+        <li data-i18n>似た音色を自動でまとめた「楽器ごと」の ON/OFF（手でまとめ直すこともできます）</li>
+        <li data-i18n>ループのたびにチャンネルや楽器の組み合わせを順番・ランダムに切り替え</li>
+      </ul>
+      <h3 data-i18n>よくある質問</h3>
+      <dl>
+        <dt data-i18n>PSF ファイルとは？</dt>
+        <dd data-i18n>PlayStation のゲームから音楽を鳴らす部分だけを取り出したファイルです。演奏プログラムと音のデータが入っていて、本体をエミュレートすると再生できます。</dd>
+        <dt data-i18n>.psflib とは？</dt>
+        <dd data-i18n>同じゲームの曲どうしで共通する演奏プログラムや音色をまとめたファイルです。.minipsf はこれを参照するので、同じフォルダの .psflib も一緒に読み込んでください。</dd>
+        <dt data-i18n>鳴らない曲があります</dt>
+        <dd data-i18n>試験版のため、ゲームによっては必要な機能が足りず鳴らないことがあります。曲名を匿名フォームなどで教えてもらえると助かります。</dd>
+        <dt data-i18n>ファイルはアップロードされますか？</dt>
+        <dd data-i18n>いいえ。読み込みも演奏の計算もすべてブラウザの中で行い、外部には送りません。</dd>
+      </dl>
+    </section>
   </main>
 
   <footer>
@@ -176,16 +214,16 @@
     </nav>
   </footer>
 
-  <script src="js/i18n.js?v=1.14.1"></script>
-  <script src="js/psf/spu.js?v=1.14.1"></script>
-  <script src="js/psf/psx.js?v=1.14.1"></script>
-  <script src="js/psf/psf.js?v=1.14.1"></script>
-  <script src="js/timbre.js?v=1.14.1"></script>
-  <script src="js/psf/psf-scan.js?v=1.14.1"></script>
-  <script src="js/viz.js?v=1.14.1"></script>
-  <script src="js/roll.js?v=1.14.1"></script>
-  <script src="js/inst-panel.js?v=1.14.1"></script>
-  <script src="js/psf/psf-app.js?v=1.14.1"></script>
+  <script src="js/i18n.js?v=1.14.2"></script>
+  <script src="js/psf/spu.js?v=1.14.2"></script>
+  <script src="js/psf/psx.js?v=1.14.2"></script>
+  <script src="js/psf/psf.js?v=1.14.2"></script>
+  <script src="js/timbre.js?v=1.14.2"></script>
+  <script src="js/psf/psf-scan.js?v=1.14.2"></script>
+  <script src="js/viz.js?v=1.14.2"></script>
+  <script src="js/roll.js?v=1.14.2"></script>
+  <script src="js/inst-panel.js?v=1.14.2"></script>
+  <script src="js/psf/psf-app.js?v=1.14.2"></script>
   <script async src="https://adm.shinobi.jp/st/auto.js" data-admax-id="7a2e1a48a297d8ec0efe18382ec22882"></script>
 </body>
 </html>
