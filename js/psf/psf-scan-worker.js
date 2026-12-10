@@ -1,5 +1,5 @@
 // Web Worker: pre-computes a PSF song (snapshots, loop point, piano-roll data) off the main thread.
-importScripts(...['spu.js', 'psx.js', 'psf.js', 'psf-scan.js'].map((f) => f + self.location.search));
+importScripts(...['../timbre.js', 'spu.js', 'psx.js', 'psf.js', 'psf-scan.js'].map((f) => f + self.location.search));
 
 let scanner = null;
 let sent = 0;

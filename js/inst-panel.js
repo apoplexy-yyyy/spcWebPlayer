@@ -1,6 +1,6 @@
-// Instrument ON/OFF panel (used while the piano roll is set to "音色ごと").
-// One card per instrument (sample source) with ON/OFF, solo, volume and a level meter.
-// The page turns the state into a Map src -> gain for the emulator.
+// Instrument ON/OFF panel (used while the piano roll is set to "音色ごと" or "楽器ごと").
+// One card per unit — a single instrument (sample source) or a group of similar ones —
+// with ON/OFF, solo, volume and a level meter. The page turns the state into a Map src -> gain.
 (function (global) {
   'use strict';
   const tr = (k, v) => (global.I18N ? global.I18N.t(k, v) : k);
@@ -11,136 +11,159 @@
     constructor(box, onChange) {
       this.box = box;
       this.onChange = onChange;
+      this.mode = 'sample';
+      this.reset();
+    }
+
+    // 'sample' (one card per instrument) or 'inst' (one card per group)
+    setMode(mode) {
+      if (mode === this.mode) return;
+      this.mode = mode;
       this.reset();
     }
 
     reset() {
-      this.list = [];        // sounding instruments, in the piano roll's order (same colors)
-      this.silent = [];      // instruments that never sound (after the scan)
-      this.on = new Map();   // src -> bool
-      this.vol = new Map();  // src -> %
+      this.units = [];       // sounding units, in the piano roll's order (same colors)
+      this.silent = [];      // instruments that never sound (after the scan; 'sample' mode only)
+      this.list = [];        // unit keys of `units`
+      this.byKey = new Map();
+      this.srcKey = new Map(); // src -> unit key
+      this.on = new Map();   // unit key -> bool
+      this.vol = new Map();  // unit key -> %
       this.cards = new Map();
       this.sig = '';
       this.box.innerHTML = '';
       this.sync(null);
     }
 
-    // Rebuild the cards when the instrument list changes (cheap when nothing changed)
+    // Rebuild the cards when the unit list changes (cheap when nothing changed)
     sync(data) {
-      const list = data ? data.instruments() : [];
-      const silent = data && data.complete
-        ? [...new Set([...Object.keys(data.base).map(Number), ...data.srcStats.keys()])].filter((s) => !list.includes(s)).sort((a, b) => a - b)
+      const units = data ? global.SPCRoll.unitsOf(data, this.mode) : [];
+      const sounding = new Set(units.flatMap((u) => u.members));
+      const silent = data && data.complete && this.mode === 'sample'
+        ? [...new Set([...Object.keys(data.base).map(Number), ...data.srcStats.keys()])].filter((s) => !sounding.has(s)).sort((a, b) => a - b)
+          .map((s) => ({ key: 's' + s, members: [s], label: srcLabel(s), title: '' }))
         : [];
-      const sig = list.join(',') + '|' + silent.join(',') + '|' + (global.I18N && global.I18N.lang);
+      const sig = this.mode + '|' + units.map((u) => u.key + ':' + u.members.join('.')).join(',') + '|' + silent.map((u) => u.key).join(',') + '|' + (global.I18N && global.I18N.lang);
       if (sig === this.sig) return;
       this.sig = sig;
-      this.list = list;
+      this.units = units;
       this.silent = silent;
+      this.list = units.map((u) => u.key);
+      this.byKey = new Map([...units, ...silent].map((u) => [u.key, u]));
+      this.srcKey = new Map([...units, ...silent].flatMap((u) => u.members.map((s) => [s, u.key])));
       const { instColor } = global.SPCRoll;
       this.box.innerHTML = '';
-      if (!list.length) {
+      if (!units.length) {
         const p = document.createElement('p');
         p.className = 'hint instEmpty';
         p.textContent = tr('音色を集計中…');
         this.box.appendChild(p);
       }
-      [...list, ...silent].forEach((src, i) => {
-        let c = this.cards.get(src);
-        if (!c) c = this.makeCard(src);
-        const isSilent = i >= list.length;
+      [...units, ...silent].forEach((u, i) => {
+        let c = this.cards.get(u.key);
+        if (!c) c = this.makeCard(u.key);
+        c.num.textContent = u.label;
+        c.sub.textContent = this.mode === 'inst' ? u.members.map(srcLabel).join(' ') : '';
+        const isSilent = i >= units.length;
         c.el.style.setProperty('--ch-color', isSilent ? '#8c90a0' : instColor(i));
         c.el.classList.toggle('unused', isSilent);
-        c.el.title = isSilent ? tr('この曲では一度も鳴りません') : '';
+        c.el.title = isSilent ? tr('この曲では一度も鳴りません') : u.title;
         this.box.appendChild(c.el);
       });
       this.updateUI();
     }
 
-    makeCard(src) {
-      if (!this.on.has(src)) { this.on.set(src, true); this.vol.set(src, 100); }
+    makeCard(key) {
+      if (!this.on.has(key)) { this.on.set(key, true); this.vol.set(key, 100); }
       const el = document.createElement('div');
       el.className = 'ch inst on';
       el.innerHTML =
         `<button class="soloBtn" title="${tr('ソロ')}">S</button>` +
-        `<div class="num">${srcLabel(src)}</div>` +
+        `<div class="num"></div><div class="instSub"></div>` +
         `<div class="meter"><i></i></div>` +
         `<button class="toggle">ON</button>` +
-        `<input class="chVol" type="range" min="0" max="200" step="5" value="100" title="${tr('音量（ダブルクリックで 100% に戻す）')}">` +
-        `<div class="chVolVal">100%</div>`;
-      el.querySelector('.toggle').addEventListener('click', () => this.toggle(src));
-      el.querySelector('.meter').addEventListener('click', () => this.toggle(src));
-      el.querySelector('.soloBtn').addEventListener('click', () => this.solo(src));
+        `<input class="chVol" type="range" min="0" max="200" step="5" value="${this.vol.get(key)}" title="${tr('音量（ダブルクリックで 100% に戻す）')}">` +
+        `<div class="chVolVal">${this.vol.get(key)}%</div>`;
+      el.querySelector('.toggle').addEventListener('click', () => this.toggle(key));
+      el.querySelector('.meter').addEventListener('click', () => this.toggle(key));
+      el.querySelector('.soloBtn').addEventListener('click', () => this.solo(key));
       const vol = el.querySelector('.chVol'), volVal = el.querySelector('.chVolVal');
-      const setVol = (v) => { this.vol.set(src, v); vol.value = v; volVal.textContent = v + '%'; this.onChange(); };
+      const setVol = (v) => { this.vol.set(key, v); vol.value = v; volVal.textContent = v + '%'; this.onChange(); };
       vol.addEventListener('input', () => setVol(Number(vol.value)));
       vol.addEventListener('dblclick', () => setVol(100));
       vol.addEventListener('keydown', (e) => { if (e.key.startsWith('Arrow')) e.stopPropagation(); });
-      const c = { el, bar: el.querySelector('.meter i'), btn: el.querySelector('.toggle'), shown: 0 };
-      this.cards.set(src, c);
+      const c = { el, num: el.querySelector('.num'), sub: el.querySelector('.instSub'), bar: el.querySelector('.meter i'), btn: el.querySelector('.toggle'), shown: 0 };
+      this.cards.set(key, c);
       return c;
     }
 
-    all() { return [...this.list, ...this.silent]; }
+    allKeys() { return [...this.list, ...this.silent.map((u) => u.key)]; }
 
-    label(src) { return srcLabel(src); }
+    label(key) { const u = this.byKey.get(key); return u ? u.label : ''; }
 
-    // Set ON/OFF from a bit mask over the first n sounding instruments (the rest stay ON); no callbacks
-    setMask(mask, n) {
-      this.list.forEach((src, i) => this.on.set(src, i >= n || !!(mask & (1 << i))));
-    }
+    toggle(key) { this.on.set(key, !this.on.get(key)); this.changed(); }
 
-    toggle(src) { this.on.set(src, !this.on.get(src)); this.changed(); }
-
-    solo(src) {
-      const srcs = this.list.length ? this.list : this.all();
-      const onlyThis = srcs.every((s) => this.on.get(s) === (s === src));
-      for (const s of this.all()) this.on.set(s, onlyThis || s === src);
+    solo(key) {
+      const keys = this.list.length ? this.list : this.allKeys();
+      const onlyThis = keys.every((k) => this.on.get(k) === (k === key));
+      for (const k of this.allKeys()) this.on.set(k, onlyThis || k === key);
       this.changed();
     }
 
-    setAll(v) { for (const s of this.all()) this.on.set(s, v); this.changed(); }
+    setAll(v) { for (const k of this.allKeys()) this.on.set(k, v); this.changed(); }
 
-    // Solo the previous / next sounding instrument (wraps around)
+    // Set ON/OFF from a bit mask over the first n units (the rest stay ON); no callbacks
+    setMask(mask, n) {
+      this.list.forEach((k, i) => this.on.set(k, i >= n || !!(mask & (1 << i))));
+    }
+
+    // Solo the previous / next unit (wraps around)
     step(dir) {
       const list = this.list;
       if (!list.length) return;
-      const onList = list.filter((s) => this.on.get(s));
+      const onList = list.filter((k) => this.on.get(k));
       const cur = onList.length === 1 ? list.indexOf(onList[0]) : (dir > 0 ? -1 : list.length);
       const i = (((cur + dir) % list.length) + list.length) % list.length;
-      for (const s of this.all()) this.on.set(s, s === list[i]);
+      for (const k of this.allKeys()) this.on.set(k, k === list[i]);
       this.changed();
     }
 
     changed() { this.updateUI(); this.onChange(); }
 
     updateUI() {
-      const onCount = this.list.filter((s) => this.on.get(s)).length;
-      for (const [src, c] of this.cards) {
-        const on = this.on.get(src);
+      const onCount = this.list.filter((k) => this.on.get(k)).length;
+      for (const [key, c] of this.cards) {
+        const on = this.on.get(key);
         c.el.classList.toggle('on', on);
-        c.el.classList.toggle('solo', on && onCount === 1 && this.list.includes(src));
+        c.el.classList.toggle('solo', on && onCount === 1 && this.list.includes(key));
         c.btn.textContent = on ? 'ON' : 'OFF';
       }
     }
 
-    isOn(src) { return this.on.has(src) ? this.on.get(src) : true; }
-    // Key that changes whenever ON/OFF changes (for redrawing the piano roll)
-    onKey() { return this.all().map((s) => (this.on.get(s) ? 1 : 0)).join(''); }
+    // ON/OFF of the unit an instrument belongs to (unknown instruments count as ON)
+    isOn(src) { const k = this.srcKey.get(src); return k === undefined || this.on.get(k) !== false; }
+    onKey() { return this.mode + this.allKeys().map((k) => (this.on.get(k) ? 1 : 0)).join(''); }
 
     // Map src -> gain for the emulator; instruments not listed keep gain 1
     gains(quietOff, quietGain) {
       const m = new Map();
-      for (const [src, on] of this.on) {
-        const g = (this.vol.get(src) ?? 100) / 100;
-        m.set(src, on ? g : quietOff ? g * quietGain : 0);
+      for (const [src, key] of this.srcKey) {
+        const g = (this.vol.get(key) ?? 100) / 100;
+        m.set(src, this.on.get(key) !== false ? g : quietOff ? g * quietGain : 0);
       }
       return m;
     }
 
     // levels: Map src -> 0..1 for this animation frame
     meter(levels) {
-      for (const [src, c] of this.cards) {
-        c.shown = Math.max(levels.get(src) || 0, c.shown * 0.85);
+      const byKey = new Map();
+      for (const [src, lv] of levels) {
+        const k = this.srcKey.get(src);
+        if (k !== undefined && lv > (byKey.get(k) || 0)) byKey.set(k, lv);
+      }
+      for (const [key, c] of this.cards) {
+        c.shown = Math.max(byKey.get(key) || 0, c.shown * 0.85);
         c.bar.style.height = (c.shown * 100).toFixed(1) + '%';
       }
     }

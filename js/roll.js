@@ -24,6 +24,37 @@
   }
   const srcLabel = (src) => src.toString(16).toUpperCase().padStart(2, '0');
 
+  // Units the roll and the panel switch between: single instruments ('sample'),
+  // or groups of similar instruments ('inst', grouped by js/timbre.js).
+  // Each unit: { key, members: [src], label, title }
+  function unitsOf(data, mode) {
+    if (!data) return [];
+    const lang = global.I18N ? global.I18N.lang : '';
+    const ck = mode + ':' + data.version + ':' + lang;
+    if (data.unitCache && data.unitCache.key === ck) return data.unitCache.units;
+    const insts = data.instruments();
+    let units;
+    if (mode === 'inst') {
+      const groups = global.Timbre ? global.Timbre.cluster(insts, data.feat || {}) : insts.map((s) => [s]);
+      units = groups.map((m, i) => ({ key: 'g' + m[0], members: m, label: tr('楽器{n}', { n: i + 1 }), title: tr('音色：') + m.map(srcLabel).join(', ') }));
+    } else {
+      units = insts.map((s) => ({ key: 's' + s, members: [s], label: srcLabel(s), title: '' }));
+    }
+    data.unitCache = { key: ck, units };
+    return units;
+  }
+
+  // Note range of a unit (all its instruments together), or null if unpitched
+  function unitRange(data, unit) {
+    if (!data.srcRange) return null;
+    if (unit.members.length === 1) return data.srcRange(unit.members[0]);
+    if (unit.range !== undefined) return unit.range;
+    let lo = 127, hi = 0;
+    for (const s of unit.members) { const r = data.srcRange(s); if (r) { lo = Math.min(lo, r.lo); hi = Math.max(hi, r.hi); } }
+    unit.range = lo <= hi ? { lo, hi } : null;
+    return unit.range;
+  }
+
   function hexA(color, a) {
     const n = parseInt(color.slice(1), 16);
     return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a.toFixed(3)})`;
@@ -35,6 +66,7 @@
       this.data = new Uint8Array(FRAME_BYTES * 6000);
       this.count = 0;
       this.base = {};      // srcn -> base Hz at pitch $1000 (0 = unpitched)
+      this.feat = {};      // srcn -> timbre features (for grouping into instruments)
       this.version = 0;
       this.min = Infinity;
       this.max = -Infinity;
@@ -43,7 +75,7 @@
     }
 
     append(roll) {
-      for (const s of roll.samples) this.base[s.srcn] = s.baseHz;
+      for (const s of roll.samples) { this.base[s.srcn] = s.baseHz; if (s.feat) this.feat[s.srcn] = s.feat; }
       const need = (roll.start + roll.count) * FRAME_BYTES;
       if (need > this.data.length) {
         const bigger = new Uint8Array(Math.max(need, this.data.length * 2));
@@ -138,7 +170,7 @@
       this.tip = tip;
       this.ctx = canvas.getContext('2d');
       this.mode = 'mix';
-      this.group = 'channel';   // 'channel' | 'sample' (color / lanes by instrument)
+      this.group = 'channel';   // 'channel' | 'sample' (by instrument) | 'inst' (by group of similar instruments)
       this.legendEl = opts.legend || null;
       this.srcOn = null;        // optional (src) => bool: dim notes of instruments that are OFF
       this.srcOnKey = '';
@@ -160,7 +192,7 @@
     setMode(mode) { this.mode = mode; this.layout(); }
     setGroup(group) { this.group = group; this.layout(); }
 
-    insts() { return this.group === 'sample' && this.data ? this.data.instruments() : null; }
+    insts() { return this.group !== 'channel' && this.data ? unitsOf(this.data, this.group) : null; }
     laneCount() { const i = this.insts(); return i ? Math.max(1, i.length) : this.voices; }
     wantHeight() { return this.mode === 'mix' ? MIX_HEIGHT : this.laneH * this.laneCount(); }
 
@@ -175,8 +207,8 @@
 
     // Note range of a lane: in instrument lanes each instrument gets its own range
     laneRange(lane, insts) {
-      if (insts && this.mode === 'lanes' && lane !== null && insts[lane] !== undefined && this.data.srcRange) {
-        const r = this.data.srcRange(insts[lane]);
+      if (insts && this.mode === 'lanes' && lane !== null && insts[lane] !== undefined) {
+        const r = unitRange(this.data, insts[lane]);
         if (r) return r;
       }
       return this.range;
@@ -204,7 +236,7 @@
       if (this.wantHeight() !== this.height) this.layout(); // instrument lanes grow as the song is scanned
       this.renderKey = key;
       const insts = this.insts();
-      const instIdx = insts ? new Map(insts.map((src, i) => [src, i])) : null;
+      const instIdx = insts ? new Map(insts.flatMap((u, i) => u.members.map((src) => [src, i]))) : null;
       const instColors = insts ? insts.map((_, i) => instColor(i)) : null;
       this.renderLegend(insts, instColors);
 
@@ -305,23 +337,26 @@
       el.hidden = !insts;
       if (!insts) return;
       // once the scan is complete: instruments that were started but never sounded
-      const silent = this.data.complete
-        ? [...new Set([...Object.keys(this.data.base).map(Number), ...this.data.srcStats.keys()])].filter((src) => !insts.includes(src)).sort((x, y) => x - y)
+      const sounding = new Set(insts.flatMap((u) => u.members));
+      const silent = this.data.complete && this.group === 'sample'
+        ? [...new Set([...Object.keys(this.data.base).map(Number), ...this.data.srcStats.keys()])].filter((src) => !sounding.has(src)).sort((x, y) => x - y)
         : [];
-      const sig = insts.join(',') + '|' + silent.join(',');
+      const sig = this.group + '|' + insts.map((u) => u.key + ':' + u.members.length).join(',') + '|' + silent.join(',');
       if (el.dataset.sig === sig && el.dataset.lang === (window.I18N && window.I18N.lang)) return;
       el.dataset.sig = sig;
       el.dataset.lang = window.I18N && window.I18N.lang;
       el.innerHTML = '';
       const head = document.createElement('span');
       head.className = 'legendHead';
-      head.textContent = insts.length ? tr('音色（{n} 種類）', { n: insts.length }) : tr('音色を集計中…');
+      head.textContent = !insts.length ? tr('音色を集計中…')
+        : this.group === 'inst' ? tr('楽器（{n} 種類・音色 {m} 種類）', { n: insts.length, m: sounding.size }) : tr('音色（{n} 種類）', { n: insts.length });
       el.appendChild(head);
-      insts.forEach((src, i) => {
+      insts.forEach((u, i) => {
         const chip = document.createElement('span');
         chip.className = 'instChip';
         chip.style.setProperty('--c', colors[i]);
-        chip.textContent = srcLabel(src);
+        chip.textContent = u.label + (this.group === 'inst' ? '：' + u.members.map(srcLabel).join(' ') : '');
+        if (u.title) chip.title = u.title;
         el.appendChild(chip);
       });
       if (silent.length) {
@@ -361,8 +396,8 @@
         if (insts) a.font = `bold ${LANE_HEIGHT < 40 ? 10 : 12}px system-ui, sans-serif`;
         for (let c = 0; c < n; c++) {
           a.fillStyle = insts ? (instColors[c] || '#8c90a0') : this.colors[c];
-          const label = insts ? (insts[c] === undefined ? '' : srcLabel(insts[c])) : String(c + 1);
-          const r = insts && insts[c] !== undefined && this.data.srcRange ? this.data.srcRange(insts[c]) : null;
+          const label = insts ? (insts[c] === undefined ? '' : insts[c].label) : String(c + 1);
+          const r = insts && insts[c] !== undefined ? unitRange(this.data, insts[c]) : null;
           if (r && LANE_HEIGHT >= 24) {
             // instrument id, and the note range shown in this lane underneath
             a.fillText(label, 4, c * LANE_HEIGHT + LANE_HEIGHT / 2 - 5);
@@ -424,7 +459,10 @@
         const mAt = hi - (y - g.top) / rowH + 0.5;
         let best = -1, bestD = Infinity;
         let voices = this.mode === 'lanes' ? [lane] : [...Array(V).keys()];
-        if (this.mode === 'lanes' && insts) voices = [...Array(V).keys()].filter((v) => data.level(f, v) && data.srcn(f, v) === insts[lane]);
+        if (this.mode === 'lanes' && insts && insts[lane]) {
+          const members = new Set(insts[lane].members);
+          voices = [...Array(V).keys()].filter((v) => data.level(f, v) && members.has(data.srcn(f, v)));
+        }
         for (const v of voices) {
           if (!data.level(f, v)) continue;
           const m = data.midi(f, v);
@@ -437,6 +475,10 @@
           const src = data.srcn(f, best).toString(16).toUpperCase().padStart(2, '0');
           const noise = data.flags(f, best) & FLAG_NOISE;
           text += `  ch${best + 1}  ${m === null ? tr(noise ? 'ノイズ' : '音程なし') : noteName(m)}  ${tr('音色 {src}', { src })}`;
+          if (insts && this.group === 'inst') {
+            const u = insts.find((x) => x.members.includes(data.srcn(f, best)));
+            if (u) text += `（${u.label}）`;
+          }
         } else if (!inPerc) {
           text += `  ${noteName(mAt)}`;
         }
@@ -455,5 +497,5 @@
     return `${m}:${s.toFixed(1).padStart(4, '0')}`;
   }
 
-  global.SPCRoll = { RollData, PianoRoll, instColor };
+  global.SPCRoll = { RollData, PianoRoll, instColor, unitsOf };
 })(window);

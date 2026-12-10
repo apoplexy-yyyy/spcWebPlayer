@@ -8,6 +8,7 @@
 
   const isNode = typeof module !== 'undefined' && module.exports;
   const { SPCEmu, SAMPLE_RATE } = isNode ? require('./spc.js') : global.SPC;
+  const Timbre = isNode ? require('./timbre.js') : global.Timbre;
 
   const MAX_SEC = 900;          // give up after 15 minutes of emulated audio
   const FRAME = 320;            // samples per piano-roll frame (10 ms)
@@ -125,6 +126,16 @@
     return { srcn, start, baseHz: period > 0 ? SAMPLE_RATE / period : 0 };
   }
 
+  // Pitch and timbre features of a sample
+  function analyzeInstrument(ram, dirReg, srcn) {
+    const info = analyzeSample(ram, dirReg, srcn);
+    const d = (dirReg * 0x100 + srcn * 4) & 0xFFFF;
+    const loop = ram[(d + 2) & 0xFFFF] | (ram[(d + 3) & 0xFFFF] << 8);
+    const { pcm, loopIndex } = decodeSample(ram, info.start, loop);
+    info.feat = Timbre ? Timbre.features(pcm, loopIndex, info.baseHz, SAMPLE_RATE) : null;
+    return info;
+  }
+
   // ---------- scanner ----------
   class SongScanner {
     constructor(buffer) {
@@ -145,7 +156,7 @@
         this.keys.push((voice << 8) | srcn);
         this.konMask |= 1 << voice;
         if (!this.samples[srcn]) {
-          const info = analyzeSample(this.emu.smp.ram, this.emu.dsp.regs[0x5D], srcn);
+          const info = analyzeInstrument(this.emu.smp.ram, this.emu.dsp.regs[0x5D], srcn);
           this.samples[srcn] = info;
           this.newSamples.push(info);
         }

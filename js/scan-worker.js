@@ -1,5 +1,5 @@
 // Web Worker: pre-computes the song (snapshots, loop point, piano-roll data) off the main thread.
-importScripts(...['smp.js', 'dsp.js', 'spc.js', 'scan.js'].map((f) => f + self.location.search));
+importScripts(...['timbre.js', 'smp.js', 'dsp.js', 'spc.js', 'scan.js'].map((f) => f + self.location.search));
 
 let scanner = null;
 let sent = 0;

@@ -10,6 +10,7 @@
   const isNode = typeof module !== 'undefined' && module.exports;
   const { PSFEmu, SAMPLE_RATE } = isNode ? require('./psf.js') : global.PSF;
   const { VOICES } = isNode ? require('./spu.js') : global.PSFSPU;
+  const Timbre = isNode ? require('../timbre.js') : global.Timbre;
 
   const MAX_SEC = 600;          // give up after 10 minutes of emulated audio (snapshots are ~2.5 MB each)
   const FRAME = 441;            // samples per piano-roll frame (10 ms)
@@ -121,12 +122,20 @@
     return period > 0 ? SAMPLE_RATE / period : 0;
   }
 
+  // Pitch and timbre features of the sample at `start`
+  function analyzeInstrument(ram, start) {
+    const baseHz = analyzeSample(ram, start);
+    const { pcm, loopIndex } = decodeSample(ram, start);
+    return { baseHz, feat: Timbre ? Timbre.features(pcm, loopIndex, baseHz, SAMPLE_RATE) : null };
+  }
+
   // ---------- piano-roll store ----------
   class PSFRollData {
     constructor() {
       this.data = new Uint8Array(FRAME_BYTES * 6000);
       this.count = 0;
       this.base = {};      // sample address (>>3) -> base Hz at pitch 0x1000 (0 = unpitched)
+      this.feat = {};      // sample address (>>3) -> timbre features (for grouping into instruments)
       this.version = 0;
       this.srcStats = new Map(); // src -> { first frame, frames sounding }
       this.used = 0;       // bitmask of voices that ever sound
@@ -134,7 +143,7 @@
     }
 
     append(roll) {
-      for (const s of roll.samples) this.base[s.addr] = s.baseHz;
+      for (const s of roll.samples) { this.base[s.addr] = s.baseHz; if (s.feat) this.feat[s.addr] = s.feat; }
       const need = (roll.start + roll.count) * FRAME_BYTES;
       if (need > this.data.length) {
         const bigger = new Uint8Array(Math.max(need, this.data.length * 2));
@@ -247,9 +256,9 @@
         this.keys.push(voice * 0x10000 + addr);
         this.konMask |= 1 << voice;
         if (!(addr in this.samples)) {
-          const baseHz = analyzeSample(this.emu.spu.ram, start);
+          const { baseHz, feat } = analyzeInstrument(this.emu.spu.ram, start);
           this.samples[addr] = baseHz;
-          this.newSamples.push({ addr, baseHz });
+          this.newSamples.push({ addr, baseHz, feat });
         }
       };
     }

@@ -173,3 +173,5 @@ main > *, .player > * { min-width: 0; }
 .channels[hidden] { display: none; }
 .ch.inst .num { font-size: 13px; letter-spacing: -.02em; }
 .instruments .instEmpty { grid-column: 1 / -1; }
+.ch.inst .instSub { font-size: 9px; color: var(--muted); line-height: 1.2; min-height: 0; text-align: center; word-break: break-all; margin-top: -4px; }
+.ch.inst .instSub:empty { display: none; }

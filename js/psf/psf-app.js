@@ -157,18 +157,28 @@
   }
 
   // Panel title and step buttons follow the ON/OFF unit (channel / instrument)
+  // Panel title, step buttons and shuffle labels follow the ON/OFF unit (channel / instrument / group)
+  const UNIT_TEXT = {
+    channel: ['チャンネル', '◀ 前のチャンネル', '次のチャンネル ▶', '鳴っていないチャンネルは飛ばして、1 つ前のチャンネルをソロにします', '鳴っていないチャンネルは飛ばして、1 つ次のチャンネルをソロにします',
+      'ランダムチャネル', 'ループするたびにチャネルの ON/OFF パターンを切り替えます', 'チャネルパターン', '1 チャネルごと', 'チャネルの全組み合わせ'],
+    sample: ['音色', '◀ 前の音色', '次の音色 ▶', '1 つ前の音色をソロにします', '1 つ次の音色をソロにします',
+      'ランダム音色', 'ループするたびに音色の ON/OFF パターンを切り替えます', '音色パターン', '1 音色ごと', '音色の全組み合わせ'],
+    inst: ['楽器', '◀ 前の楽器', '次の楽器 ▶', '1 つ前の楽器をソロにします', '1 つ次の楽器をソロにします',
+      'ランダム楽器', 'ループするたびに楽器の ON/OFF パターンを切り替えます', '楽器パターン', '1 楽器ごと', '楽器の全組み合わせ'],
+  };
+  function unitKind() { return state.instMode ? inst.mode : 'channel'; }
   function updateUnitLabels() {
-    const on = state.instMode;
-    $('chTitle').textContent = t(on ? '音色' : 'チャンネル');
-    $('prevCh').textContent = t(on ? '◀ 前の音色' : '◀ 前のチャンネル');
-    $('nextCh').textContent = t(on ? '次の音色 ▶' : '次のチャンネル ▶');
-    $('prevCh').title = t(on ? '1 つ前の音色をソロにします' : '鳴っていないチャンネルは飛ばして、1 つ前のチャンネルをソロにします');
-    $('nextCh').title = t(on ? '1 つ次の音色をソロにします' : '鳴っていないチャンネルは飛ばして、1 つ次のチャンネルをソロにします');
-    $('cycleLabel').textContent = t(on ? 'ランダム音色' : 'ランダムチャネル');
-    $('cycleLabel').parentNode.title = t(on ? 'ループするたびに音色の ON/OFF パターンを切り替えます' : 'ループするたびにチャネルの ON/OFF パターンを切り替えます');
-    $('patternLabel').textContent = t(on ? '音色パターン' : 'チャネルパターン');
-    $('patSolo').textContent = t(on ? '1 音色ごと' : '1 チャネルごと');
-    $('patAll').textContent = t(on ? '音色の全組み合わせ' : 'チャネルの全組み合わせ');
+    const [title, prev, next, prevT, nextT, cyc, cycT, pat, solo, all] = UNIT_TEXT[unitKind()].map((x) => t(x));
+    $('chTitle').textContent = title;
+    $('prevCh').textContent = prev;
+    $('nextCh').textContent = next;
+    $('prevCh').title = prevT;
+    $('nextCh').title = nextT;
+    $('cycleLabel').textContent = cyc;
+    $('cycleLabel').parentNode.title = cycT;
+    $('patternLabel').textContent = pat;
+    $('patSolo').textContent = solo;
+    $('patAll').textContent = all;
   }
 
   function updateCycleControls() {
@@ -345,7 +355,7 @@
     else progress = `${cycle.idx + 1}/${cycle.list.length}`;
     el.textContent = cycle.current
       ? `${unitList(cycle.current)}（${progress}）`
-      : t(state.instMode ? '1 周目は全音色、次のループから切り替えます' : '1 周目は全チャネル、次のループから切り替えます');
+      : t({ channel: '1 周目は全チャネル、次のループから切り替えます', sample: '1 周目は全音色、次のループから切り替えます', inst: '1 周目は全楽器、次のループから切り替えます' }[unitKind()]);
   }
 
   // ---------- audio ----------
@@ -807,7 +817,7 @@
     $('rollEmpty').hidden = tab !== 'roll';
     $('zoomBox').hidden = tab !== 'roll';
     $('groupBox').hidden = tab !== 'roll';
-    $('rollLegend').hidden = tab !== 'roll' || roll.group !== 'sample';
+    $('rollLegend').hidden = tab !== 'roll' || roll.group === 'channel';
     $('fftBody').hidden = tab !== 'fft';
     $('fftBox').hidden = tab !== 'fft';
     if (tab === 'fft') spectro.layout(); else roll.layout();
@@ -832,11 +842,15 @@
     const setGroup = (g) => {
       $('groupCh').classList.toggle('active', g === 'channel');
       $('groupInst').classList.toggle('active', g === 'sample');
+      $('groupGrp').classList.toggle('active', g === 'inst');
+      if (cycle.current) stopCycle(true);
+      if (g !== 'channel') inst.setMode(g);
       roll.setGroup(g);
-      setInstMode(g === 'sample');
+      setInstMode(g !== 'channel');
     };
     $('groupCh').addEventListener('click', () => setGroup('channel'));
     $('groupInst').addEventListener('click', () => setGroup('sample'));
+    $('groupGrp').addEventListener('click', () => setGroup('inst'));
     inst = new window.InstPanel($('instruments'), () => setMuteFromEnabled());
     updateUnitLabels();
     roll.onSeek = (sec) => { if (state.emu) seekTo(Math.min(Math.max(0, sec), songDuration())); };
