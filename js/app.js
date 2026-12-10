@@ -711,6 +711,8 @@
     $('rollBody').hidden = tab !== 'roll';
     $('rollEmpty').hidden = tab !== 'roll';
     $('zoomBox').hidden = tab !== 'roll';
+    $('groupBox').hidden = tab !== 'roll';
+    $('rollLegend').hidden = tab !== 'roll' || roll.group !== 'sample';
     $('fftBody').hidden = tab !== 'fft';
     $('fftBox').hidden = tab !== 'fft';
     if (tab === 'fft') spectro.layout(); else roll.layout();
@@ -720,7 +722,14 @@
   function init() {
     buildChannels();
     spectro = new Spectrogram($('vizAxis'), $('vizCanvas'), $('vizOverlay'));
-    roll = new PianoRoll($('rollAxis'), $('rollCanvas'), $('rollOverlay'), $('rollTip'));
+    roll = new PianoRoll($('rollAxis'), $('rollCanvas'), $('rollOverlay'), $('rollTip'), { legend: $('rollLegend') });
+    const setGroup = (g) => {
+      $('groupCh').classList.toggle('active', g === 'channel');
+      $('groupInst').classList.toggle('active', g === 'sample');
+      roll.setGroup(g);
+    };
+    $('groupCh').addEventListener('click', () => setGroup('channel'));
+    $('groupInst').addEventListener('click', () => setGroup('sample'));
     roll.onSeek = (sec) => { if (state.emu) seekTo(Math.min(Math.max(0, sec), songDuration())); };
     $('repeatMode').addEventListener('change', onCycleSettingsChanged);
     $('cycleMode').addEventListener('change', onCycleSettingsChanged);

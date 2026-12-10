@@ -163,3 +163,8 @@ main > *, .player > * { min-width: 0; }
 .playlist li.current { color: var(--text); font-weight: 700; }
 
 .error { color: var(--err); margin: 0; }
+.rollLegend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 8px; font-size: 11px; }
+.rollLegend[hidden] { display: none; }
+.rollLegend .legendHead { color: var(--muted); margin-right: 4px; }
+.instChip { color: var(--c); background: rgba(255,255,255,.05); border-left: 8px solid var(--c); border-radius: 3px; padding: 1px 5px; font-variant-numeric: tabular-nums; }
+.seg[hidden] { display: none; }

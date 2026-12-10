@@ -15,6 +15,15 @@
     return NOTE_NAMES[((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1);
   };
 
+  // n well-separated colors for instruments (golden-angle hues)
+  function instColor(i) {
+    const h = (i * 137.508 + 20) % 360, sat = 0.7, l = 0.62;
+    const k = (n) => (n + h / 30) % 12, a = sat * Math.min(l, 1 - l);
+    const f = (n) => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))));
+    return '#' + [f(0), f(8), f(4)].map((x) => x.toString(16).padStart(2, '0')).join('');
+  }
+  const srcLabel = (src) => src.toString(16).toUpperCase().padStart(2, '0');
+
   function hexA(color, a) {
     const n = parseInt(color.slice(1), 16);
     return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a.toFixed(3)})`;
@@ -29,6 +38,7 @@
       this.version = 0;
       this.min = Infinity;
       this.max = -Infinity;
+      this.srcStats = new Map(); // src -> { first frame, frames sounding }
       this.used = 0;       // bitmask of channels that ever sound
     }
 
@@ -47,6 +57,7 @@
         for (let v = 0; v < 8; v++) {
           if (!this.level(f, v)) continue;
           this.used |= 1 << v;
+          this.noteSrc(this.srcn(f, v), f);
           const m = this.midi(f, v);
           if (m === null) continue;
           if (m < this.min) this.min = m;
@@ -54,6 +65,19 @@
         }
       }
       this.version++;
+    }
+
+    // instruments (sample sources) in order of first appearance; very short ones are left out
+    noteSrc(src, f) {
+      const s = this.srcStats.get(src);
+      if (s) s.frames++; else this.srcStats.set(src, { first: f, frames: 1 });
+    }
+    instruments(minFrames = 10) {
+      if (this.instCache && this.instCache.version === this.version) return this.instCache.list;
+      const list = [...this.srcStats].filter(([, s]) => s.frames >= minFrames)
+        .sort((a, b) => a[1].first - b[1].first).map(([src]) => src);
+      this.instCache = { version: this.version, list };
+      return list;
     }
 
     level(f, v) { return this.data[f * FRAME_BYTES + v * 5 + 3]; }
@@ -94,6 +118,8 @@
       this.tip = tip;
       this.ctx = canvas.getContext('2d');
       this.mode = 'mix';
+      this.group = 'channel';   // 'channel' | 'sample' (color / lanes by instrument)
+      this.legendEl = opts.legend || null;
       this.renderKey = '';
       this.view = { t0: 0, t1: 1 };
       this.data = null;
@@ -110,10 +136,15 @@
     }
 
     setMode(mode) { this.mode = mode; this.layout(); }
+    setGroup(group) { this.group = group; this.layout(); }
+
+    insts() { return this.group === 'sample' && this.data ? this.data.instruments() : null; }
+    laneCount() { const i = this.insts(); return i ? Math.max(1, i.length) : this.voices; }
+    wantHeight() { return this.mode === 'mix' ? MIX_HEIGHT : this.laneH * this.laneCount(); }
 
     layout() {
       const w = Math.max(100, Math.floor(this.canvas.parentElement.clientWidth));
-      const h = this.mode === 'mix' ? MIX_HEIGHT : this.laneH * this.voices;
+      const h = this.wantHeight();
       for (const c of [this.canvas, this.overlay]) { c.width = w; c.height = h; c.style.height = h + 'px'; }
       this.axis.width = 44; this.axis.height = h; this.axis.style.height = h + 'px';
       this.width = w; this.height = h;
@@ -137,16 +168,21 @@
       const V = this.voices, FRAME_SEC = this.frameSec, PERC_ROW = this.percRow, PERC_H = this.percH, LANE_HEIGHT = this.laneH;
       this.data = data;
       this.view = { t0, t1 };
-      const key = [data.version, enabled.join(), this.mode, t0.toFixed(3), t1.toFixed(3), this.width].join('|');
+      const key = [data.version, enabled.join(), this.mode, this.group, t0.toFixed(3), t1.toFixed(3), this.width].join('|');
       if (key === this.renderKey) return;
+      if (this.wantHeight() !== this.height) this.layout(); // instrument lanes grow as the song is scanned
       this.renderKey = key;
+      const insts = this.insts();
+      const instIdx = insts ? new Map(insts.map((src, i) => [src, i])) : null;
+      const instColors = insts ? insts.map((_, i) => instColor(i)) : null;
+      this.renderLegend(insts, instColors);
 
       const ctx = this.ctx, w = this.width, h = this.height;
       ctx.fillStyle = BG;
       ctx.fillRect(0, 0, w, h);
       const { lo, hi } = data.range();
       this.range = { lo, hi };
-      const lanes = this.mode === 'mix' ? [null] : [...Array(V).keys()];
+      const lanes = this.mode === 'mix' ? [null] : [...Array(this.laneCount()).keys()];
 
       // background: black-key rows + C lines
       for (const lane of lanes) {
@@ -179,12 +215,20 @@
       const fStart = Math.max(0, Math.floor(f0)), fEnd = Math.min(data.count, Math.ceil(f1) + 1);
 
       for (let v = 0; v < V; v++) {
-        const g = this.geometry(lo, hi, this.mode === 'mix' ? 0 : v);
-        const rowH = g.plotH / (hi - lo + 1);
         const dim = enabled[v] ? 1 : 0.18;
-        const color = this.colors[v];
         let run = null;
         const flush = (fe) => {
+          // which lane / color: the channel, or the instrument it is playing
+          let lane = v, color = this.colors[v];
+          if (insts) {
+            const i = instIdx.get(run.src);
+            if (i === undefined) {
+              if (this.mode !== 'mix') { run = null; return; }
+              color = '#8c90a0';
+            } else { lane = i; color = instColors[i]; }
+          }
+          const g = this.geometry(lo, hi, this.mode === 'mix' ? 0 : lane);
+          const rowH = g.plotH / (hi - lo + 1);
           const x = (run.f - f0) * pxPerFrame;
           const wid = Math.max(1, (fe - run.f) * pxPerFrame - (pxPerFrame > 3 ? 1 : 0));
           const a = (0.35 + 0.65 * Math.sqrt(run.lv / 255)) * dim;
@@ -208,18 +252,43 @@
           const lv = data.level(f, v);
           const kon = data.flags(f, v) & FLAG_KON;
           const m = lv ? data.midi(f, v) : null;
-          if (run && (!lv || kon || (m === null) !== (run.m === null) ||
+          const src = insts && lv ? data.srcn(f, v) : 0;
+          if (run && (!lv || kon || (m === null) !== (run.m === null) || src !== run.src ||
             (m !== null && Math.abs(m - run.m) > 0.35))) flush(f);
           if (!lv) continue;
-          if (!run) run = { f, m: m === null ? null : Math.round(m * 4) / 4, lv, kon };
+          if (!run) run = { f, m: m === null ? null : Math.round(m * 4) / 4, lv, kon, src };
           else if (lv > run.lv) run.lv = lv;
         }
         if (run) flush(fEnd);
       }
-      this.drawAxis(lo, hi);
+      this.drawAxis(lo, hi, insts, instColors);
     }
 
-    drawAxis(lo, hi) {
+    // Color key for the instrument view
+    renderLegend(insts, colors) {
+      const el = this.legendEl;
+      if (!el) return;
+      el.hidden = !insts;
+      if (!insts) return;
+      const sig = insts.join(',');
+      if (el.dataset.sig === sig && el.dataset.lang === (window.I18N && window.I18N.lang)) return;
+      el.dataset.sig = sig;
+      el.dataset.lang = window.I18N && window.I18N.lang;
+      el.innerHTML = '';
+      const head = document.createElement('span');
+      head.className = 'legendHead';
+      head.textContent = insts.length ? tr('音色（{n} 種類）', { n: insts.length }) : tr('音色を集計中…');
+      el.appendChild(head);
+      insts.forEach((src, i) => {
+        const chip = document.createElement('span');
+        chip.className = 'instChip';
+        chip.style.setProperty('--c', colors[i]);
+        chip.textContent = srcLabel(src);
+        el.appendChild(chip);
+      });
+    }
+
+    drawAxis(lo, hi, insts, instColors) {
       const a = this.axis.getContext('2d');
       const h = this.height, PERC_H = this.percH, LANE_HEIGHT = this.laneH;
       a.clearRect(0, 0, 44, h);
@@ -237,9 +306,12 @@
         a.fillText(tr('打楽器'), 4, h - PERC_H / 2);
       } else {
         a.font = `bold ${LANE_HEIGHT < 40 ? 11 : 13}px system-ui, sans-serif`;
-        for (let c = 0; c < this.voices; c++) {
-          a.fillStyle = this.colors[c];
-          a.fillText(String(c + 1), 18, c * LANE_HEIGHT + LANE_HEIGHT / 2);
+        const n = this.laneCount();
+        if (insts) a.font = `bold ${LANE_HEIGHT < 40 ? 10 : 12}px system-ui, sans-serif`;
+        for (let c = 0; c < n; c++) {
+          a.fillStyle = insts ? (instColors[c] || '#8c90a0') : this.colors[c];
+          const label = insts ? (insts[c] === undefined ? '' : srcLabel(insts[c])) : String(c + 1);
+          a.fillText(label, insts ? 4 : 18, c * LANE_HEIGHT + LANE_HEIGHT / 2);
           if (c > 0) { a.fillStyle = 'rgba(255,255,255,.18)'; a.fillRect(0, c * LANE_HEIGHT, 44, 1); }
         }
       }
@@ -281,13 +353,15 @@
       let text = fmtTime(sec);
       if (f >= 0 && f < data.count) {
         let lane = 0, g;
-        if (this.mode === 'lanes') lane = Math.min(V - 1, Math.floor(y / LANE_HEIGHT));
+        const insts = this.insts();
+        if (this.mode === 'lanes') lane = Math.min(this.laneCount() - 1, Math.floor(y / LANE_HEIGHT));
         g = this.geometry(lo, hi, lane);
         const rowH = g.plotH / (hi - lo + 1);
         const inPerc = y >= g.percTop - 1;
         const mAt = hi - (y - g.top) / rowH + 0.5;
         let best = -1, bestD = Infinity;
-        const voices = this.mode === 'lanes' ? [lane] : [...Array(V).keys()];
+        let voices = this.mode === 'lanes' ? [lane] : [...Array(V).keys()];
+        if (this.mode === 'lanes' && insts) voices = [...Array(V).keys()].filter((v) => data.level(f, v) && data.srcn(f, v) === insts[lane]);
         for (const v of voices) {
           if (!data.level(f, v)) continue;
           const m = data.midi(f, v);

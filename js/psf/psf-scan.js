@@ -128,6 +128,7 @@
       this.count = 0;
       this.base = {};      // sample address (>>3) -> base Hz at pitch 0x1000 (0 = unpitched)
       this.version = 0;
+      this.srcStats = new Map(); // src -> { first frame, frames sounding }
       this.used = 0;       // bitmask of voices that ever sound
       this.hist = new Float64Array(128); // note histogram, to keep stray outliers out of the range
     }
@@ -147,6 +148,7 @@
         for (let v = 0; v < VOICES; v++) {
           if (!this.level(f, v)) continue;
           this.used |= 1 << v;
+          this.noteSrc(this.srcn(f, v), f);
           const m = this.midi(f, v);
           if (m === null) continue;
           this.hist[Math.round(m)]++;
@@ -154,6 +156,19 @@
       }
       this.version++;
       this.rangeCache = null;
+    }
+
+    // instruments (sample sources) in order of first appearance; very short ones are left out
+    noteSrc(src, f) {
+      const s = this.srcStats.get(src);
+      if (s) s.frames++; else this.srcStats.set(src, { first: f, frames: 1 });
+    }
+    instruments(minFrames = 10) {
+      if (this.instCache && this.instCache.version === this.version) return this.instCache.list;
+      const list = [...this.srcStats].filter(([, s]) => s.frames >= minFrames)
+        .sort((a, b) => a[1].first - b[1].first).map(([src]) => src);
+      this.instCache = { version: this.version, list };
+      return list;
     }
 
     level(f, v) { return this.data[f * FRAME_BYTES + v * VB + 4]; }

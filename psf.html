@@ -13,12 +13,12 @@
   </script>
   <title>PSF Channel Player</title>
   <meta name="description" content="PlayStation の PSF ファイルをチャンネル別に ON/OFF して再生できる Web プレイヤー">
-  <link rel="stylesheet" href="css/style.css?v=1.6.0">
+  <link rel="stylesheet" href="css/style.css?v=1.7.0">
 </head>
 <body class="psfPage">
   <header>
     <div class="headRow">
-      <h1>PSF Channel Player <span class="beta">β</span> <span class="version">v1.6.0</span></h1>
+      <h1>PSF Channel Player <span class="beta">β</span> <span class="version">v1.7.0</span></h1>
       <div class="headTools">
         <a class="btn small ghost" href="index.html" id="toSpc" data-i18n>SPC 版へ</a>
         <div class="seg langSeg" role="group" aria-label="Language">
@@ -107,9 +107,13 @@
                 <option value="10" data-i18n>10 秒</option>
               </select>
             </label>
+            <div id="groupBox" class="seg" role="group" title="ピアノロールの色分け・並べ方をチャンネル単位にするか、音色（楽器のデータ）単位にするか" data-i18n-title>
+              <button id="groupCh" class="segBtn active" type="button" data-i18n>チャンネルごと</button>
+              <button id="groupInst" class="segBtn" type="button" data-i18n>音色ごと</button>
+            </div>
             <div class="seg" role="group">
               <button id="viewMix" class="segBtn active" type="button" data-i18n>重ねて表示</button>
-              <button id="viewLanes" class="segBtn" type="button" data-i18n>チャンネル別</button>
+              <button id="viewLanes" class="segBtn" type="button" data-i18n>分けて表示</button>
             </div>
             <label id="fftBox" class="opt" hidden>FFT
               <select id="fftSize">
@@ -128,6 +132,7 @@
             <div id="rollTip" class="rollTip" hidden></div>
           </div>
         </div>
+        <div id="rollLegend" class="rollLegend" hidden></div>
         <p id="rollEmpty" class="hint" data-i18n>曲を読み込むと、各チャンネルの音程データからピアノロールを作ります（クリックでその位置へシーク）。</p>
         <div id="fftBody" class="viz-body" hidden>
           <canvas id="vizAxis" class="vizAxis"></canvas>
@@ -166,14 +171,14 @@
     </nav>
   </footer>
 
-  <script src="js/i18n.js?v=1.6.0"></script>
-  <script src="js/psf/spu.js?v=1.6.0"></script>
-  <script src="js/psf/psx.js?v=1.6.0"></script>
-  <script src="js/psf/psf.js?v=1.6.0"></script>
-  <script src="js/psf/psf-scan.js?v=1.6.0"></script>
-  <script src="js/viz.js?v=1.6.0"></script>
-  <script src="js/roll.js?v=1.6.0"></script>
-  <script src="js/psf/psf-app.js?v=1.6.0"></script>
+  <script src="js/i18n.js?v=1.7.0"></script>
+  <script src="js/psf/spu.js?v=1.7.0"></script>
+  <script src="js/psf/psx.js?v=1.7.0"></script>
+  <script src="js/psf/psf.js?v=1.7.0"></script>
+  <script src="js/psf/psf-scan.js?v=1.7.0"></script>
+  <script src="js/viz.js?v=1.7.0"></script>
+  <script src="js/roll.js?v=1.7.0"></script>
+  <script src="js/psf/psf-app.js?v=1.7.0"></script>
   <script async src="https://adm.shinobi.jp/st/auto.js" data-admax-id="7a2e1a48a297d8ec0efe18382ec22882"></script>
 </body>
 </html>

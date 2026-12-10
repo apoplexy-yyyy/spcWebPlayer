@@ -43,7 +43,12 @@
     '30 秒': '30 s',
     '10 秒': '10 s',
     '重ねて表示': 'Overlay',
-    'チャンネル別': 'By channel',
+    '分けて表示': 'Separate lanes',
+    'チャンネルごと': 'By channel',
+    '音色ごと': 'By instrument',
+    'ピアノロールの色分け・並べ方をチャンネル単位にするか、音色（楽器のデータ）単位にするか': 'Color and arrange the piano roll by channel or by instrument (sample data)',
+    '音色（{n} 種類）': 'Instruments ({n})',
+    '音色を集計中…': 'Collecting instruments…',
     '2048（時間重視）': '2048 (time detail)',
     '8192（音程重視）': '8192 (pitch detail)',
     '曲を読み込むと、各チャンネルの音程データからピアノロールを作ります（クリックでその位置へシーク）。':
