@@ -774,7 +774,10 @@
       window.open('https://x.com/intent/post?' + q, '_blank', 'noopener,noreferrer');
     });
     $('feedbackLink').href = 'https://docs.google.com/forms/d/e/1FAIpQLSc7MyyJaD1YJLHzS2oYbVgQaono_sFIBUAHIID68HomW41pHQ/viewform?usp=pp_url&entry.1060293604=' + encodeURIComponent(location.href);
+    const psfLink = () => { $('toPsf').href = 'psf.html' + (window.I18N.lang === 'en' ? '?lang=en' : ''); };
+    psfLink();
     window.I18N.onChange(() => {
+      psfLink();
       $('feedbackLink').href = 'https://docs.google.com/forms/d/e/1FAIpQLSc7MyyJaD1YJLHzS2oYbVgQaono_sFIBUAHIID68HomW41pHQ/viewform?usp=pp_url&entry.1060293604=' + encodeURIComponent(location.href);
       channelEls.forEach((c, i) => {
         c.el.querySelector('.soloBtn').title = `${t('ソロ')} (Shift+${i + 1})`;

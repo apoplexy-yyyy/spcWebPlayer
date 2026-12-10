@@ -57,6 +57,24 @@
       'Click to switch ON/OFF · S for solo · slider for volume (double-click for 100%) · Keys: 1–8 toggle, Shift+1–8 solo, 0 all ON, Space play/pause, ← → seek 5 s',
     'プレイリスト': 'Playlist',
 
+    // psf.html
+    'SPC 版へ': 'SPC version',
+    'PSF 版（β）': 'PSF version (beta)',
+    'PlayStation の PSF ファイルをチャンネル別に ON/OFF して再生（試験版）': 'Play PlayStation PSF files with each channel switched ON/OFF (beta)',
+    'PSF ファイルを .psflib と一緒にここにドロップ': 'Drop PSF files here together with their .psflib',
+    'PSF の入手先：': 'Get PSF files:',
+    '曲の終わり': 'At the end',
+    'フェードして次の曲へ': 'Fade out, then next track',
+    'フェードして冒頭から': 'Fade out, then from the start',
+    '止めずに再生し続ける': 'Keep playing without stopping',
+    'クリックで ON/OFF ・ S でソロ ・ Space で再生/一時停止、← → で 5 秒シーク': 'Click to switch ON/OFF · S for solo · Space play/pause, ← → seek 5 s',
+    'PSF ファイルではありません': 'Not a PSF file',
+    'PlayStation 用の PSF（PSF1）ではありません': 'Not a PlayStation PSF (PSF1) file',
+    'ライブラリの参照が深すぎます': 'Library references are nested too deeply',
+    '「{name}」が必要です。同じフォルダの {name} も一緒にドロップしてください': '"{name}" is required. Drop {name} from the same folder as well',
+    '演奏プログラムが入っていません': 'The file contains no program',
+    'PSF ファイル（.psf / .minipsf）が見つかりません。.psflib だけでは再生できません': 'No PSF files (.psf / .minipsf) found. A .psflib alone cannot be played',
+
     // app.js
     'ソロ': 'Solo',
     '音量（ダブルクリックで 100% に戻す）': 'Volume (double-click to reset to 100%)',

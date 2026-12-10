@@ -17,6 +17,15 @@ node server.js
   - ch1 リード（ブラス／ストリングス）、ch2 3 オクターブにわたる 16 分音符のアルペジオとブラスの和音、ch3 ブラスの和音、ch4 低音のストリングス、ch5 ベース、ch6 ギター、ch7 シンバル（ノイズ）、ch8 キックとスネア
 - `samples/test.spc`：チャンネルの ON/OFF やループの確認用の短い曲です（`tools/make-test-spc.js`。ファイルをドロップして使います）
 
+## PSF 版（試験版）
+
+`psf.html` は PlayStation の PSF（PSF1）ファイル用のページです。24 チャンネルを個別に ON/OFF して再生します。
+
+- `.psf` / `.minipsf` を、参照している `.psflib` と一緒にドロップします（足りないファイルがあれば名前を表示します）
+- PlayStation の CPU（R3000A）と音源（SPU）を JavaScript でエミュレートしています。BIOS は使わず、演奏プログラムが呼ぶ BIOS の機能を自前で真似ています（HLE）
+- 曲の長さはタグ（length / fade）を使います。シークは 10 秒ごとに保存した状態から計算し直します
+- まだ試験版です。BIOS の真似が足りない曲は鳴らないことがあります。補間フィルタは近似です
+
 ## 表示言語
 
 右上の `ja` / `en` ボタンで日本語と英語を切り替えます。URL に `?lang=en`（または `?lang=ja`）を付けると、その言語で開きます（例：https://apoplexy-yyyy.github.io/spcWebPlayer/?lang=en）。ボタンで切り替えると URL も書き換わるので、そのまま共有できます。
@@ -78,6 +87,11 @@ SPC は途中から再生できない形式です。そこで曲を読み込む�
 
 | ファイル | 内容 |
 |---|---|
+| `psf.html`, `js/psf/psf-app.js` | PSF 版のページと UI |
+| `js/psf/psx.js` | PlayStation の CPU（R3000A）、タイマー、割り込み、DMA、BIOS の HLE |
+| `js/psf/spu.js` | PlayStation の SPU（24 ボイス、ADPCM、ADSR、ノイズ、リバーブ） |
+| `js/psf/psf.js` | PSF の読み込み（zlib 展開、タグ、_lib）と再生のまとめ役 |
+| `tools/render-psf.js` | PSF を WAV に書き出して動作を確認する（`node tools/render-psf.js in.psf out.wav 秒数`） |
 | `js/i18n.js` | 表示言語（日本語／英語）の切り替えと英語の文言 |
 | `js/smp.js` | SPC700 CPU、タイマー、I/O |
 | `js/dsp.js` | S-DSP（BRR デコード、ガウス補間、ADSR/GAIN、ノイズ、ピッチモジュレーション、エコー）とチャンネルミュート |
