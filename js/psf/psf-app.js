@@ -686,7 +686,7 @@
     const start = state.playlist.length;
     state.playlist.push(...songs);
     renderPlaylist();
-    if (state.index < 0 || !state.playing) selectTrack(start, false);
+    if (state.index < 0 || !state.playing) selectTrack(start, true);
   }
 
   function renderPlaylist() {
