@@ -896,6 +896,7 @@
     $('groupInst').addEventListener('click', () => setGroup('sample'));
     $('groupGrp').addEventListener('click', () => setGroup('inst'));
     inst = new window.InstPanel($('instruments'), () => setMuteFromEnabled(), { ...mergeHooks, barAfter: $('quietOff') });
+    setGroup('inst'); // the PSF page starts in 楽器ごと
     updateUnitLabels();
     roll.onSeek = (sec) => { if (state.emu) seekTo(Math.min(Math.max(0, sec), songDuration())); };
     $('repeatMode').addEventListener('change', onCycleSettingsChanged);

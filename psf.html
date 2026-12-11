@@ -21,12 +21,12 @@
   <meta property="og:image" content="https://apoplexy-yyyy.github.io/spcWebPlayer/og.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://apoplexy-yyyy.github.io/spcWebPlayer/og.png">
-  <link rel="stylesheet" href="css/style.css?v=1.17.2">
+  <link rel="stylesheet" href="css/style.css?v=1.18.0">
 </head>
 <body class="psfPage">
   <header>
     <div class="headRow">
-      <h1>PSF Channel Player <span class="beta">β</span> <span class="version">v1.17.2</span></h1>
+      <h1>PSF Channel Player <span class="beta">β</span> <span class="version">v1.18.0</span></h1>
       <p class="sub" data-i18n>PlayStation の PSF ファイルをチャンネル別に ON/OFF して再生（試験版）</p>
       <div class="headTools">
         <a class="btn small ghost" href="index.html" id="toSpc" data-i18n>SPC 版へ</a>
@@ -65,8 +65,8 @@
           </label>
           <label class="opt" title="ループするたびにチャネルの ON/OFF パターンを切り替えます"><span id="cycleLabel">ランダムチャネル</span>
             <select id="cycleMode">
-              <option value="off" selected data-i18n>オフ</option>
-              <option value="seq" data-i18n>順番に</option>
+              <option value="off" data-i18n>オフ</option>
+              <option value="seq" selected data-i18n>順番に</option>
               <option value="random" data-i18n>ランダム</option>
             </select>
           </label>
@@ -133,9 +133,9 @@
                 </select>
               </label>
               <div id="groupBox" class="seg" role="group" title="ピアノロールと ON/OFF の単位：チャンネル、音色（波形データ）、楽器（似た音色をまとめたもの）" data-i18n-title>
-                <button id="groupCh" class="segBtn active" type="button" data-i18n>チャンネルごと</button>
+                <button id="groupCh" class="segBtn" type="button" data-i18n>チャンネルごと</button>
                 <button id="groupInst" class="segBtn" type="button" data-i18n>音色ごと</button>
-                <button id="groupGrp" class="segBtn" type="button" title="波形が似ている音色を自動でまとめて、1 つの楽器として扱います" data-i18n-title data-i18n>楽器ごと</button>
+                <button id="groupGrp" class="segBtn active" type="button" title="波形が似ている音色を自動でまとめて、1 つの楽器として扱います" data-i18n-title data-i18n>楽器ごと</button>
               </div>
               <div class="seg" role="group">
                 <button id="viewMix" class="segBtn active" type="button" data-i18n>重ねて表示</button>
@@ -219,16 +219,16 @@
     </nav>
   </footer>
 
-  <script src="js/i18n.js?v=1.17.2"></script>
-  <script src="js/psf/spu.js?v=1.17.2"></script>
-  <script src="js/psf/psx.js?v=1.17.2"></script>
-  <script src="js/psf/psf.js?v=1.17.2"></script>
-  <script src="js/timbre.js?v=1.17.2"></script>
-  <script src="js/psf/psf-scan.js?v=1.17.2"></script>
-  <script src="js/viz.js?v=1.17.2"></script>
-  <script src="js/roll.js?v=1.17.2"></script>
-  <script src="js/inst-panel.js?v=1.17.2"></script>
-  <script src="js/psf/psf-app.js?v=1.17.2"></script>
+  <script src="js/i18n.js?v=1.18.0"></script>
+  <script src="js/psf/spu.js?v=1.18.0"></script>
+  <script src="js/psf/psx.js?v=1.18.0"></script>
+  <script src="js/psf/psf.js?v=1.18.0"></script>
+  <script src="js/timbre.js?v=1.18.0"></script>
+  <script src="js/psf/psf-scan.js?v=1.18.0"></script>
+  <script src="js/viz.js?v=1.18.0"></script>
+  <script src="js/roll.js?v=1.18.0"></script>
+  <script src="js/inst-panel.js?v=1.18.0"></script>
+  <script src="js/psf/psf-app.js?v=1.18.0"></script>
   <script async src="https://adm.shinobi.jp/st/auto.js" data-admax-id="7a2e1a48a297d8ec0efe18382ec22882"></script>
 </body>
 </html>

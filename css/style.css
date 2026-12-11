@@ -252,3 +252,5 @@ header .headRow { flex-wrap: wrap; justify-content: flex-start; column-gap: 16px
 header .headRow .sub { flex: 1; min-width: 0; margin: 0; }
 header .headRow .headTools { margin-left: auto; }
 header { padding-bottom: 4px; }
+.ch-head { gap: 10px; }
+.ch-head h2 { flex: none; white-space: nowrap; }
