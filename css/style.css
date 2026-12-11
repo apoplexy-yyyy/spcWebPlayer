@@ -141,6 +141,13 @@ main > *, .player > * { min-width: 0; }
 .ch.solo .soloBtn { background: var(--solo); color: #3a2a05; }
 .ch .chVol { width: 100%; margin: 0; accent-color: var(--ch-color, var(--accent)); cursor: pointer; }
 .ch .chVolVal { font-size: 11px; color: var(--muted); margin-top: -6px; font-variant-numeric: tabular-nums; }
+.ch .mv { display: flex; gap: 6px; align-items: stretch; justify-content: center; }
+.ch .chVol { writing-mode: vertical-lr; direction: rtl; width: 18px; height: 90px; }
+.ch24 .ch .mv { gap: 3px; }
+.ch24 .ch .chVol { width: 14px; height: 60px; }
+.ch .chVolVal { margin-top: 0; }
+.ch-actions .instBar { display: inline-flex; }
+.ch-actions .instBar[hidden] { display: none; }
 .btn.toggleBtn.active { background: var(--solo); color: #3a2a05; }
 .drop .links { flex-basis: 100%; margin: 4px 0 0; font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 18px; justify-content: center; align-items: center; }
 .drop .links .site { display: inline-flex; gap: 8px; align-items: center; color: var(--text); }
@@ -187,3 +194,8 @@ main > *, .player > * { min-width: 0; }
 .about ol, .about ul { padding-left: 22px; }
 .about dt { color: var(--text); font-weight: 600; margin-top: 10px; }
 .about dd { margin: 2px 0 0; }
+/* instrument cards: keep the name clear of the solo button */
+.ch.inst { padding-top: 22px; }
+.ch.inst .soloBtn { top: 3px; right: 3px; }
+.ch24 .ch.inst { gap: 4px; padding-bottom: 5px; }
+.ch24 .ch.inst .meter, .ch24 .ch.inst .chVol { height: 44px; }

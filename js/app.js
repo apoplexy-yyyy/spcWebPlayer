@@ -50,10 +50,10 @@
       el.innerHTML =
         `<button class="soloBtn" title="${t('ソロ')} (Shift+${i + 1})">S</button>` +
         `<div class="num">${i + 1}</div>` +
-        `<div class="meter"><i></i></div>` +
-        `<button class="toggle" title="ON/OFF (${i + 1})">ON</button>` +
-        `<input class="chVol" type="range" min="0" max="200" step="5" value="100" title="${t('音量（ダブルクリックで 100% に戻す）')}">` +
-        `<div class="chVolVal">100%</div>`;
+        `<div class="mv"><div class="meter"><i></i></div>` +
+        `<input class="chVol" type="range" min="0" max="200" step="5" value="100" title="${t('音量（ダブルクリックで 100% に戻す）')}"></div>` +
+        `<div class="chVolVal">100%</div>` +
+        `<button class="toggle" title="ON/OFF (${i + 1})">ON</button>`;
       el.querySelector('.toggle').addEventListener('click', () => toggleChannel(i));
       const vol = el.querySelector('.chVol');
       const volVal = el.querySelector('.chVolVal');
@@ -199,6 +199,7 @@
     resetCycleBoundary();
     updateCycleControls();
     setMuteFromEnabled();
+    inst.renderBar();
   }
 
   // Panel title and step buttons follow the ON/OFF unit (channel / instrument)
@@ -888,7 +889,7 @@
     $('groupCh').addEventListener('click', () => setGroup('channel'));
     $('groupInst').addEventListener('click', () => setGroup('sample'));
     $('groupGrp').addEventListener('click', () => setGroup('inst'));
-    inst = new window.InstPanel($('instruments'), () => setMuteFromEnabled(), mergeHooks);
+    inst = new window.InstPanel($('instruments'), () => setMuteFromEnabled(), { ...mergeHooks, barAfter: $('quietOff') });
     updateUnitLabels();
     roll.onSeek = (sec) => { if (state.emu) seekTo(Math.min(Math.max(0, sec), songDuration())); };
     $('repeatMode').addEventListener('change', onCycleSettingsChanged);

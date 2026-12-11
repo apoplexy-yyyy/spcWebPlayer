@@ -8,7 +8,8 @@
 
   class InstPanel {
     // box: container element. onChange(): called whenever ON/OFF or volume changes.
-    // hooks (for merging by hand in 'inst' mode): onMerge(srcs), onReset(), hasManual()
+    // hooks (for merging by hand in 'inst' mode): onMerge(srcs), onReset(), hasManual(),
+    // barAfter (element the merge toolbar is placed right after)
     constructor(box, onChange, hooks = {}) {
       this.box = box;
       this.onChange = onChange;
@@ -18,6 +19,7 @@
       this.picked = new Set();
       this.bar = document.createElement('div');
       this.bar.className = 'instBar';
+      if (hooks.barAfter) hooks.barAfter.after(this.bar);
       this.reset();
     }
 
@@ -48,7 +50,7 @@
     renderBar() {
       const bar = this.bar, h = this.hooks;
       bar.innerHTML = '';
-      bar.hidden = this.mode !== 'inst' || !h.onMerge;
+      bar.hidden = this.mode !== 'inst' || !h.onMerge || this.box.hidden;
       if (bar.hidden) return;
       const btn = (text, cls, fn, title) => {
         const b = document.createElement('button');
@@ -109,7 +111,7 @@
       this.srcKey = new Map([...units, ...silent].flatMap((u) => u.members.map((s) => [s, u.key])));
       const { instColor } = global.SPCRoll;
       this.box.innerHTML = '';
-      this.box.appendChild(this.bar);
+      if (!this.hooks.barAfter) this.box.appendChild(this.bar);
       this.renderBar();
       if (!units.length) {
         const p = document.createElement('p');
@@ -121,7 +123,6 @@
         let c = this.cards.get(u.key);
         if (!c) c = this.makeCard(u.key);
         c.num.textContent = u.label;
-        c.sub.textContent = this.mode === 'inst' ? u.members.map(srcLabel).join(' ') : '';
         const isSilent = i >= units.length;
         c.el.style.setProperty('--ch-color', isSilent ? '#8c90a0' : instColor(i));
         c.el.classList.toggle('unused', isSilent);
@@ -137,11 +138,11 @@
       el.className = 'ch inst on';
       el.innerHTML =
         `<button class="soloBtn" title="${tr('ソロ')}">S</button>` +
-        `<div class="num"></div><div class="instSub"></div>` +
-        `<div class="meter"><i></i></div>` +
-        `<button class="toggle">ON</button>` +
-        `<input class="chVol" type="range" min="0" max="200" step="5" value="${this.vol.get(key)}" title="${tr('音量（ダブルクリックで 100% に戻す）')}">` +
-        `<div class="chVolVal">${this.vol.get(key)}%</div>`;
+        `<div class="num"></div>` +
+        `<div class="mv"><div class="meter"><i></i></div>` +
+        `<input class="chVol" type="range" min="0" max="200" step="5" value="${this.vol.get(key)}" title="${tr('音量（ダブルクリックで 100% に戻す）')}"></div>` +
+        `<div class="chVolVal">${this.vol.get(key)}%</div>` +
+        `<button class="toggle">ON</button>`;
       el.querySelector('.toggle').addEventListener('click', () => this.toggle(key));
       el.querySelector('.meter').addEventListener('click', () => this.toggle(key));
       el.querySelector('.soloBtn').addEventListener('click', () => this.solo(key));
@@ -150,7 +151,7 @@
       vol.addEventListener('input', () => setVol(Number(vol.value)));
       vol.addEventListener('dblclick', () => setVol(100));
       vol.addEventListener('keydown', (e) => { if (e.key.startsWith('Arrow')) e.stopPropagation(); });
-      const c = { el, num: el.querySelector('.num'), sub: el.querySelector('.instSub'), bar: el.querySelector('.meter i'), btn: el.querySelector('.toggle'), shown: 0 };
+      const c = { el, num: el.querySelector('.num'), bar: el.querySelector('.meter i'), btn: el.querySelector('.toggle'), shown: 0 };
       this.cards.set(key, c);
       return c;
     }
