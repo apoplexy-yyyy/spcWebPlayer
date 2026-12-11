@@ -241,3 +241,9 @@ main > *, .player > * { min-width: 0; }
   .player { grid-template-columns: minmax(0, 1fr); }
   .channels.ch24 { grid-template-columns: repeat(12, minmax(0, 1fr)); }
 }
+/* drop area at the bottom of the left column */
+.side .drop { flex-direction: column; align-items: stretch; gap: 8px; padding: 14px 12px; text-align: center; font-size: 13px; }
+.side .drop p { margin: 0; }
+.side .drop .btn { text-align: center; }
+.side .drop .links { flex-basis: auto; flex-direction: column; gap: 6px; margin: 2px 0 0; font-size: 12px; }
+.side .drop .links .site { flex-wrap: wrap; justify-content: center; gap: 2px 8px; }

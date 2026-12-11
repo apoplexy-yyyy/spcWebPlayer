@@ -21,12 +21,12 @@
   <meta property="og:image" content="https://apoplexy-yyyy.github.io/spcWebPlayer/og.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://apoplexy-yyyy.github.io/spcWebPlayer/og.png">
-  <link rel="stylesheet" href="css/style.css?v=1.17.0">
+  <link rel="stylesheet" href="css/style.css?v=1.17.1">
 </head>
 <body>
   <header>
     <div class="headRow">
-      <h1>SPC Channel Player <span class="version">v1.17.0</span></h1>
+      <h1>SPC Channel Player <span class="version">v1.17.1</span></h1>
       <div class="headTools">
       <a class="btn small ghost toPsf" href="psf.html" id="toPsf" data-i18n>PSF 版（β）</a>
       <button id="shareX" class="btn small shareBtn" type="button" title="X でこのページを共有" data-i18n-title><span aria-hidden="true">𝕏</span> <span data-i18n>共有</span></button>
@@ -40,26 +40,6 @@
   </header>
 
   <main>
-    <section id="drop" class="drop">
-      <p data-i18n>SPC ファイルをここにドロップ</p>
-      <label class="btn">
-        <span data-i18n>ファイルを選択</span>
-        <input id="file" type="file" accept=".spc" multiple hidden>
-      </label>
-      <button id="demo" class="btn ghost" type="button" data-i18n>テスト曲を読み込む</button>
-      <div class="links">
-        <span data-i18n>SPC の入手先：</span>
-        <span class="site">Zophar's Domain
-          <a href="https://www.zophar.net/music" target="_blank" rel="noopener" data-i18n>トップ</a>
-          <a href="https://www.zophar.net/music/nintendo-snes-spc/final-fantasy-v" target="_blank" rel="noopener">Final Fantasy V</a>
-        </span>
-        <span class="site">SNESmusic.org
-          <a href="https://snesmusic.org/v2/" target="_blank" rel="noopener" data-i18n>トップ</a>
-          <a href="https://snesmusic.org/v2/profile.php?profile=set&amp;selected=14286" target="_blank" rel="noopener">Final Fantasy V</a>
-        </span>
-      </div>
-    </section>
-
     <section class="player">
       <div class="side">
         <div class="info">
@@ -100,6 +80,25 @@
           <span id="cycleStatus" class="cycleStatus"></span>
         </div>
 
+        <div id="drop" class="drop">
+          <p data-i18n>SPC ファイルをここにドロップ</p>
+          <label class="btn">
+            <span data-i18n>ファイルを選択</span>
+            <input id="file" type="file" accept=".spc" multiple hidden>
+          </label>
+          <button id="demo" class="btn ghost" type="button" data-i18n>テスト曲を読み込む</button>
+          <div class="links">
+            <span data-i18n>SPC の入手先：</span>
+            <span class="site">Zophar's Domain
+              <a href="https://www.zophar.net/music" target="_blank" rel="noopener" data-i18n>トップ</a>
+              <a href="https://www.zophar.net/music/nintendo-snes-spc/final-fantasy-v" target="_blank" rel="noopener">Final Fantasy V</a>
+            </span>
+            <span class="site">SNESmusic.org
+              <a href="https://snesmusic.org/v2/" target="_blank" rel="noopener" data-i18n>トップ</a>
+              <a href="https://snesmusic.org/v2/profile.php?profile=set&amp;selected=14286" target="_blank" rel="noopener">Final Fantasy V</a>
+            </span>
+          </div>
+        </div>
       </div>
 
       <div class="mainCol">
@@ -210,7 +209,7 @@
         <dt data-i18n>SPC ファイルとは？</dt>
         <dd data-i18n>スーパーファミコンの音源部（SPC700 と S-DSP）のメモリをまるごと保存したファイルです。ゲームの曲が 1 曲ずつ入っていて、音源をエミュレートすると再生できます。</dd>
         <dt data-i18n>SPC ファイルはどこで手に入りますか？</dt>
-        <dd data-i18n>上の「SPC の入手先」にあるサイトで、ゲームごとにまとめて配布されています。</dd>
+        <dd data-i18n>ファイルを選ぶボタンの下の「SPC の入手先」にあるサイトで、ゲームごとにまとめて配布されています。</dd>
         <dt data-i18n>ファイルはアップロードされますか？</dt>
         <dd data-i18n>いいえ。読み込みも演奏の計算もすべてブラウザの中で行い、外部には送りません。</dd>
         <dt data-i18n>PlayStation の曲も再生できますか？</dt>
@@ -227,16 +226,16 @@
     </nav>
   </footer>
 
-  <script src="js/i18n.js?v=1.17.0"></script>
-  <script src="js/smp.js?v=1.17.0"></script>
-  <script src="js/dsp.js?v=1.17.0"></script>
-  <script src="js/spc.js?v=1.17.0"></script>
-  <script src="js/timbre.js?v=1.17.0"></script>
-  <script src="js/scan.js?v=1.17.0"></script>
-  <script src="js/viz.js?v=1.17.0"></script>
-  <script src="js/roll.js?v=1.17.0"></script>
-  <script src="js/inst-panel.js?v=1.17.0"></script>
-  <script src="js/app.js?v=1.17.0"></script>
+  <script src="js/i18n.js?v=1.17.1"></script>
+  <script src="js/smp.js?v=1.17.1"></script>
+  <script src="js/dsp.js?v=1.17.1"></script>
+  <script src="js/spc.js?v=1.17.1"></script>
+  <script src="js/timbre.js?v=1.17.1"></script>
+  <script src="js/scan.js?v=1.17.1"></script>
+  <script src="js/viz.js?v=1.17.1"></script>
+  <script src="js/roll.js?v=1.17.1"></script>
+  <script src="js/inst-panel.js?v=1.17.1"></script>
+  <script src="js/app.js?v=1.17.1"></script>
   <script async src="https://adm.shinobi.jp/st/auto.js" data-admax-id="7a2e1a48a297d8ec0efe18382ec22882"></script>
 </body>
 </html>

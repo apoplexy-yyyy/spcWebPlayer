@@ -21,12 +21,12 @@
   <meta property="og:image" content="https://apoplexy-yyyy.github.io/spcWebPlayer/og.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://apoplexy-yyyy.github.io/spcWebPlayer/og.png">
-  <link rel="stylesheet" href="css/style.css?v=1.17.0">
+  <link rel="stylesheet" href="css/style.css?v=1.17.1">
 </head>
 <body class="psfPage">
   <header>
     <div class="headRow">
-      <h1>PSF Channel Player <span class="beta">β</span> <span class="version">v1.17.0</span></h1>
+      <h1>PSF Channel Player <span class="beta">β</span> <span class="version">v1.17.1</span></h1>
       <div class="headTools">
         <a class="btn small ghost" href="index.html" id="toSpc" data-i18n>SPC 版へ</a>
         <div class="seg langSeg" role="group" aria-label="Language">
@@ -39,21 +39,6 @@
   </header>
 
   <main>
-    <section id="drop" class="drop">
-      <p data-i18n>PSF ファイルを .psflib と一緒にここにドロップ</p>
-      <label class="btn">
-        <span data-i18n>ファイルを選択</span>
-        <input id="file" type="file" accept=".psf,.minipsf,.psflib,.psf1" multiple hidden>
-      </label>
-      <div class="links">
-        <span data-i18n>PSF の入手先：</span>
-        <span class="site">Zophar's Domain
-          <a href="https://www.zophar.net/music" target="_blank" rel="noopener" data-i18n>トップ</a>
-          <a href="https://www.zophar.net/music/playstation-psf/final-fantasy-tactics" target="_blank" rel="noopener">Final Fantasy Tactics</a>
-        </span>
-      </div>
-    </section>
-
     <section class="player">
       <div class="side">
         <div class="info">
@@ -94,6 +79,20 @@
           <span id="cycleStatus" class="cycleStatus"></span>
         </div>
 
+        <div id="drop" class="drop">
+          <p data-i18n>PSF ファイルを .psflib と一緒にここにドロップ</p>
+          <label class="btn">
+            <span data-i18n>ファイルを選択</span>
+            <input id="file" type="file" accept=".psf,.minipsf,.psflib,.psf1" multiple hidden>
+          </label>
+          <div class="links">
+            <span data-i18n>PSF の入手先：</span>
+            <span class="site">Zophar's Domain
+              <a href="https://www.zophar.net/music" target="_blank" rel="noopener" data-i18n>トップ</a>
+              <a href="https://www.zophar.net/music/playstation-psf/final-fantasy-tactics" target="_blank" rel="noopener">Final Fantasy Tactics</a>
+            </span>
+          </div>
+        </div>
       </div>
 
       <div class="mainCol">
@@ -220,16 +219,16 @@
     </nav>
   </footer>
 
-  <script src="js/i18n.js?v=1.17.0"></script>
-  <script src="js/psf/spu.js?v=1.17.0"></script>
-  <script src="js/psf/psx.js?v=1.17.0"></script>
-  <script src="js/psf/psf.js?v=1.17.0"></script>
-  <script src="js/timbre.js?v=1.17.0"></script>
-  <script src="js/psf/psf-scan.js?v=1.17.0"></script>
-  <script src="js/viz.js?v=1.17.0"></script>
-  <script src="js/roll.js?v=1.17.0"></script>
-  <script src="js/inst-panel.js?v=1.17.0"></script>
-  <script src="js/psf/psf-app.js?v=1.17.0"></script>
+  <script src="js/i18n.js?v=1.17.1"></script>
+  <script src="js/psf/spu.js?v=1.17.1"></script>
+  <script src="js/psf/psx.js?v=1.17.1"></script>
+  <script src="js/psf/psf.js?v=1.17.1"></script>
+  <script src="js/timbre.js?v=1.17.1"></script>
+  <script src="js/psf/psf-scan.js?v=1.17.1"></script>
+  <script src="js/viz.js?v=1.17.1"></script>
+  <script src="js/roll.js?v=1.17.1"></script>
+  <script src="js/inst-panel.js?v=1.17.1"></script>
+  <script src="js/psf/psf-app.js?v=1.17.1"></script>
   <script async src="https://adm.shinobi.jp/st/auto.js" data-admax-id="7a2e1a48a297d8ec0efe18382ec22882"></script>
 </body>
 </html>

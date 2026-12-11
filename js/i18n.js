@@ -62,7 +62,7 @@
     'SPC ファイルとは？': 'What is an SPC file?',
     'スーパーファミコンの音源部（SPC700 と S-DSP）のメモリをまるごと保存したファイルです。ゲームの曲が 1 曲ずつ入っていて、音源をエミュレートすると再生できます。': 'A snapshot of the memory of the Super Nintendo sound unit (SPC700 and S-DSP). Each file holds one song from a game and plays by emulating the sound hardware.',
     'SPC ファイルはどこで手に入りますか？': 'Where can I get SPC files?',
-    '上の「SPC の入手先」にあるサイトで、ゲームごとにまとめて配布されています。': 'The sites under "Get SPC files" above offer them, grouped by game.',
+    'ファイルを選ぶボタンの下の「SPC の入手先」にあるサイトで、ゲームごとにまとめて配布されています。': 'The sites listed under "Get SPC files" (below the file button) offer them, grouped by game.',
     'ファイルはアップロードされますか？': 'Are my files uploaded?',
     'いいえ。読み込みも演奏の計算もすべてブラウザの中で行い、外部には送りません。': 'No. Loading and playback all happen inside your browser; nothing is sent anywhere.',
     'PlayStation の曲も再生できますか？': 'Can it play PlayStation music?',
