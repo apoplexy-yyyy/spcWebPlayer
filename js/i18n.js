@@ -132,7 +132,7 @@
     '全て ON': 'All ON',
     '全て OFF': 'All OFF',
     'OFF を小さく鳴らす': 'Play OFF quietly',
-    'OFF のチャンネルを消さずに、20% の音量で鳴らします': 'Play OFF channels at 20% volume instead of silencing them',
+    'OFF のチャンネルを消さずに、10% の音量で鳴らします': 'Play OFF channels at 10% volume instead of silencing them',
     '電源マークで ON/OFF ・ S でソロ ・ バーの白い線を上下に動かして音量（0〜400%、ダブルクリックで 100%）・ キーボード: 1〜8 で切替、Shift+1〜8 でソロ、0 で全て ON、Space で再生/一時停止、← → で 5 秒シーク':
       'power button for ON/OFF · S for solo · drag the white line on the bar for volume (0–400%, double-click for 100%) · Keys: 1–8 toggle, Shift+1–8 solo, 0 all ON, Space play/pause, ← → seek 5 s',
     'プレイリスト': 'Playlist',

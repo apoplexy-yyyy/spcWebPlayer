@@ -76,7 +76,7 @@
     updateChannelUI();
   }
 
-  const QUIET_GAIN = 0.2; // level of OFF channels while "OFF を小さく鳴らす" is on
+  const QUIET_GAIN = 0.1; // level of OFF channels while "OFF を小さく鳴らす" is on
 
   function setMuteFromEnabled() {
     if (state.instMode) {

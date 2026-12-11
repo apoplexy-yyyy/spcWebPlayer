@@ -11,7 +11,7 @@
   const VERSION = (document.querySelector('.version') || {}).textContent || '';
   const CH = 24;
   const ALL = (1 << CH) - 1;
-  const QUIET_GAIN = 0.2; // level of OFF channels while "OFF を小さく鳴らす" is on
+  const QUIET_GAIN = 0.1; // level of OFF channels while "OFF を小さく鳴らす" is on
 
   // 24 evenly spaced hues, as hex (the roll and FFT views need hex colors)
   function hslHex(h, s, l) {
