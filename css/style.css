@@ -247,3 +247,8 @@ main > *, .player > * { min-width: 0; }
 .side .drop .btn { text-align: center; }
 .side .drop .links { flex-basis: auto; flex-direction: column; gap: 6px; margin: 2px 0 0; font-size: 12px; }
 .side .drop .links .site { flex-wrap: wrap; justify-content: center; gap: 2px 8px; }
+/* title and subtitle on one line */
+header .headRow { flex-wrap: wrap; justify-content: flex-start; column-gap: 16px; row-gap: 4px; }
+header .headRow .sub { flex: 1; min-width: 0; margin: 0; }
+header .headRow .headTools { margin-left: auto; }
+header { padding-bottom: 4px; }
