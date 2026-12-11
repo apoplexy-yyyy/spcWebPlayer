@@ -18,10 +18,10 @@ body {
   background: var(--bg);
   color: var(--text);
 }
-header { padding: 24px 24px 8px; max-width: 960px; margin: 0 auto; }
+header { padding: 24px 24px 8px; max-width: 1280px; margin: 0 auto; }
 .headTools { display: flex; align-items: center; gap: 10px; }
 .btn.shareBtn { background: #000; color: #fff; border: 1px solid #3a3d4a; }
-footer { max-width: 960px; margin: 0 auto; padding: 0 24px 32px; }
+footer { max-width: 1280px; margin: 0 auto; padding: 0 24px 32px; }
 .contacts { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 18px; }
 .contacts a { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); text-decoration: none; font-size: 13px; }
 .contacts a:hover { color: var(--text); text-decoration: underline; }
@@ -32,7 +32,7 @@ h1 { margin: 0; font-size: 24px; letter-spacing: .02em; }
 .version { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 0; margin-left: 6px; }
 h2 { margin: 0; font-size: 15px; color: var(--muted); font-weight: 600; }
 .sub { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
-main { max-width: 960px; margin: 0 auto; padding: 8px 24px 40px; display: grid; gap: 16px; }
+main { max-width: 1280px; margin: 0 auto; padding: 8px 24px 40px; display: grid; gap: 16px; }
 
 .drop {
   border: 2px dashed #3a3d4a; border-radius: 12px; padding: 20px;
@@ -121,7 +121,6 @@ main > *, .player > * { min-width: 0; }
 .drop .links .site { display: inline-flex; gap: 8px; align-items: center; color: var(--text); }
 .drop .links a { color: var(--accent); }
 .channels.ch24 { grid-template-columns: repeat(12, 1fr); gap: 6px; }
-@media (max-width: 760px) { .channels.ch24 { grid-template-columns: repeat(6, 1fr); } }
 .beta { font-size: 13px; font-weight: 700; color: var(--solo); vertical-align: middle; }
 .toPsf { font-size: 13px; }
 .hint { margin: 0; font-size: 12px; color: var(--muted); }
@@ -197,3 +196,48 @@ main > *, .player > * { min-width: 0; }
 .ch24 .ch .toggle { font-size: 10px; padding: 3px 0; }
 .ch24 .ch .soloBtn { width: 16px; font-size: 10px; }
 .ch.inst .num { font-size: 12px; letter-spacing: -.02em; }
+
+/* two columns: song / transport / options on the left, cards and piano roll on the right */
+.player { grid-template-columns: clamp(190px, 20vw, 250px) minmax(0, 1fr); gap: 20px; align-items: start; }
+.side, .mainCol { display: grid; gap: 14px; min-width: 0; }
+.side .transport { gap: 8px; }
+.side .time { flex-basis: 100%; margin: 0; }
+.side .vol { margin-left: 0; flex-basis: 100%; }
+.side .vol input { flex: 1; width: auto; min-width: 0; }
+.side .transport2 { flex-direction: column; align-items: stretch; gap: 10px; }
+.side .transport2 .opt { flex-direction: column; align-items: stretch; gap: 3px; }
+.side .transport2 select { width: 100%; }
+.title { overflow-wrap: anywhere; }
+/* every channel in one row */
+.channels.ch24 { grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 3px; }
+.ch24 .ch { padding: 4px 2px 3px; gap: 3px; border-radius: 7px; }
+.ch24 .ch .num { font-size: 12px; }
+.ch24 .ch .btns { gap: 2px; }
+.ch24 .ch .soloBtn { width: 13px; font-size: 9px; border-radius: 4px; }
+.ch24 .ch .chVolVal { font-size: 9px; letter-spacing: -.04em; }
+.ch.inst .num { font-size: 10px; letter-spacing: -.04em; white-space: nowrap; overflow: hidden; max-width: 100%; }
+/* thin bar: half width */
+.ch .mv { width: 7px; }
+.ch .chVol { left: -5px; width: 17px; }
+.ch .chVol::-webkit-slider-thumb { width: 17px; }
+.ch .chVol::-moz-range-thumb { width: 17px; }
+.ch24 .ch .mv { width: 6px; }
+.ch24 .ch .chVol { left: -4px; width: 14px; }
+.ch24 .ch .chVol::-webkit-slider-thumb { width: 14px; }
+.ch24 .ch .chVol::-moz-range-thumb { width: 14px; }
+/* power icon */
+.ch .toggle { display: grid; place-items: center; }
+.ch .toggle svg { width: 14px; height: 14px; display: block; }
+.ch24 .ch .toggle svg { width: 11px; height: 11px; }
+/* very narrow cards: stack the power and S buttons */
+.ch24 .ch { container-type: inline-size; }
+@container (max-width: 30px) {
+  .ch .btns { flex-direction: column; }
+  .ch24 .ch .soloBtn { width: 100%; }
+  .ch .toggle { padding: 2px 0; }
+  .ch24 .ch .chVolVal { font-size: 8px; }
+}
+@media (max-width: 900px) {
+  .player { grid-template-columns: minmax(0, 1fr); }
+  .channels.ch24 { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+}

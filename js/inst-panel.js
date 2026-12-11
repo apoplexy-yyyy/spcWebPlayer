@@ -122,11 +122,12 @@
       [...units, ...silent].forEach((u, i) => {
         let c = this.cards.get(u.key);
         if (!c) c = this.makeCard(u.key);
-        c.num.textContent = u.label;
+        // narrow cards: an instrument shows only its number (the full name is in the tooltip and the legend)
+        c.num.textContent = this.mode === 'inst' ? (u.label.match(/\d+$/) || [u.label])[0] : u.label;
         const isSilent = i >= units.length;
         c.el.style.setProperty('--ch-color', isSilent ? '#8c90a0' : instColor(i));
         c.el.classList.toggle('unused', isSilent);
-        c.el.title = isSilent ? tr('この曲では一度も鳴りません') : u.title;
+        c.el.title = isSilent ? tr('この曲では一度も鳴りません') : (u.title && u.title.includes(u.label) ? u.title : [u.label, u.title].filter(Boolean).join('\n'));
         this.box.appendChild(c.el);
       });
       this.updateUI();
@@ -141,7 +142,7 @@
         `<div class="mv"><div class="meter"><i></i></div>` +
         `<input class="chVol" type="range" min="0" max="400" step="5" value="${this.vol.get(key)}" title="${tr('音量（ダブルクリックで 100% に戻す）')}"></div>` +
         `<div class="chVolVal">${this.vol.get(key)}%</div>` +
-        `<div class="btns"><button class="toggle">ON</button><button class="soloBtn" title="${tr('ソロ')}">S</button></div>`;
+        `<div class="btns"><button class="toggle" title="ON/OFF"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8M6.3 6.3a8 8 0 1 0 11.4 0" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button><button class="soloBtn" title="${tr('ソロ')}">S</button></div>`;
       el.querySelector('.toggle').addEventListener('click', () => this.toggle(key));
       el.querySelector('.soloBtn').addEventListener('click', () => this.solo(key));
       const vol = el.querySelector('.chVol'), volVal = el.querySelector('.chVolVal');
@@ -194,7 +195,6 @@
         const on = this.on.get(key);
         c.el.classList.toggle('on', on);
         c.el.classList.toggle('solo', on && onCount === 1 && this.list.includes(key));
-        c.btn.textContent = on ? 'ON' : 'OFF';
         c.el.classList.toggle('picked', this.selecting && this.picked.has(key));
       }
       this.box.classList.toggle('selecting', this.selecting);

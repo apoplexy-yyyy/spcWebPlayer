@@ -133,8 +133,8 @@
     '全て OFF': 'All OFF',
     'OFF を小さく鳴らす': 'Play OFF quietly',
     'OFF のチャンネルを消さずに、20% の音量で鳴らします': 'Play OFF channels at 20% volume instead of silencing them',
-    'ON/OFF ボタンで切替 ・ S でソロ ・ バーの白い線を上下に動かして音量（0〜400%、ダブルクリックで 100%）・ キーボード: 1〜8 で切替、Shift+1〜8 でソロ、0 で全て ON、Space で再生/一時停止、← → で 5 秒シーク':
-      'ON/OFF button to toggle · S for solo · drag the white line on the bar for volume (0–400%, double-click for 100%) · Keys: 1–8 toggle, Shift+1–8 solo, 0 all ON, Space play/pause, ← → seek 5 s',
+    '電源マークで ON/OFF ・ S でソロ ・ バーの白い線を上下に動かして音量（0〜400%、ダブルクリックで 100%）・ キーボード: 1〜8 で切替、Shift+1〜8 でソロ、0 で全て ON、Space で再生/一時停止、← → で 5 秒シーク':
+      'power button for ON/OFF · S for solo · drag the white line on the bar for volume (0–400%, double-click for 100%) · Keys: 1–8 toggle, Shift+1–8 solo, 0 all ON, Space play/pause, ← → seek 5 s',
     'プレイリスト': 'Playlist',
 
     // psf.html
@@ -143,8 +143,8 @@
     'PlayStation の PSF ファイルをチャンネル別に ON/OFF して再生（試験版）': 'Play PlayStation PSF files with each channel switched ON/OFF (beta)',
     'PSF ファイルを .psflib と一緒にここにドロップ': 'Drop PSF files here together with their .psflib',
     'PSF の入手先：': 'Get PSF files:',
-    'ON/OFF ボタンで切替 ・ S でソロ ・ バーの白い線を上下に動かして音量（0〜400%、ダブルクリックで 100%）・ Space で再生/一時停止、← → で 5 秒シーク':
-      'ON/OFF button to toggle · S for solo · drag the white line on the bar for volume (0–400%, double-click for 100%) · Space play/pause, ← → seek 5 s',
+    '電源マークで ON/OFF ・ S でソロ ・ バーの白い線を上下に動かして音量（0〜400%、ダブルクリックで 100%）・ Space で再生/一時停止、← → で 5 秒シーク':
+      'power button for ON/OFF · S for solo · drag the white line on the bar for volume (0–400%, double-click for 100%) · Space play/pause, ← → seek 5 s',
     'ランダムな組み合わせ・{n} 回目': 'random combination #{n}',
     'PSF ファイルではありません': 'Not a PSF file',
     'PlayStation 用の PSF（PSF1）ではありません': 'Not a PlayStation PSF (PSF1) file',

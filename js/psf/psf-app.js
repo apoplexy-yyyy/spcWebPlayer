@@ -55,7 +55,7 @@
         `<div class="mv"><div class="meter"><i></i></div>` +
         `<input class="chVol" type="range" min="0" max="400" step="5" value="100" title="${t('音量（ダブルクリックで 100% に戻す）')}"></div>` +
         `<div class="chVolVal">100%</div>` +
-        `<div class="btns"><button class="toggle">ON</button><button class="soloBtn" title="${t('ソロ')}">S</button></div>`;
+        `<div class="btns"><button class="toggle" title="ON/OFF"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8M6.3 6.3a8 8 0 1 0 11.4 0" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button><button class="soloBtn" title="${t('ソロ')}">S</button></div>`;
       el.querySelector('.toggle').addEventListener('click', () => toggleChannel(i));
       el.querySelector('.soloBtn').addEventListener('click', () => soloChannel(i));
       const vol = el.querySelector('.chVol'), volVal = el.querySelector('.chVolVal');
@@ -104,7 +104,6 @@
       const on = state.enabled[i];
       c.el.classList.toggle('on', on);
       c.el.classList.toggle('solo', on && onCount === 1);
-      c.btn.textContent = on ? 'ON' : 'OFF';
     });
   }
 
