@@ -51,14 +51,12 @@
       el.className = 'ch on';
       el.style.setProperty('--ch-color', COLORS[i]);
       el.innerHTML =
-        `<button class="soloBtn" title="${t('ソロ')}">S</button>` +
         `<div class="num">${i + 1}</div>` +
         `<div class="mv"><div class="meter"><i></i></div>` +
-        `<input class="chVol" type="range" min="0" max="200" step="5" value="100" title="${t('音量（ダブルクリックで 100% に戻す）')}"></div>` +
+        `<input class="chVol" type="range" min="0" max="400" step="5" value="100" title="${t('音量（ダブルクリックで 100% に戻す）')}"></div>` +
         `<div class="chVolVal">100%</div>` +
-        `<button class="toggle">ON</button>`;
+        `<div class="btns"><button class="toggle">ON</button><button class="soloBtn" title="${t('ソロ')}">S</button></div>`;
       el.querySelector('.toggle').addEventListener('click', () => toggleChannel(i));
-      el.querySelector('.meter').addEventListener('click', () => toggleChannel(i));
       el.querySelector('.soloBtn').addEventListener('click', () => soloChannel(i));
       const vol = el.querySelector('.chVol'), volVal = el.querySelector('.chVolVal');
       const setVol = (v) => {
@@ -789,7 +787,22 @@
     return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
   }
 
+
+  // Size the overlaid piano roll / FFT so that everything from the song title down to them fits on one screen
+  function fitHeight() {
+    const body = !$('rollBody').hidden ? $('rollBody') : $('fftBody');
+    const top = body.getBoundingClientRect().top - document.querySelector('.player').getBoundingClientRect().top;
+    return Math.round(Math.max(140, Math.min(380, window.innerHeight - top - 12)));
+  }
+  function refit() {
+    const want = fitHeight();
+    if (roll.mode === 'mix' && Math.abs(roll.height - want) >= 4) roll.layout();
+    if (spectro.mode === 'mix' && Math.abs(spectro.height - want) >= 4) spectro.layout();
+  }
+
+  let fitTick = 0;
   function frame() {
+    if (++fitTick % 20 === 0) refit();
     const emu = state.emu;
     if (emu) {
       const pos = playPos();
@@ -869,6 +882,8 @@
     const vizOpts = { voices: CH, colors: COLORS, laneHeight: 28 };
     spectro = new Spectrogram($('vizAxis'), $('vizCanvas'), $('vizOverlay'), Object.assign({ sampleRate: SAMPLE_RATE }, vizOpts));
     roll = new PianoRoll($('rollAxis'), $('rollCanvas'), $('rollOverlay'), $('rollTip'), Object.assign({ frameSec: FRAME_SEC, percRow: 2, legend: $('rollLegend') }, vizOpts));
+    spectro.fitHeight = roll.fitHeight = fitHeight;
+    roll.layout(); spectro.layout();
     const setGroup = (g) => {
       $('groupCh').classList.toggle('active', g === 'channel');
       $('groupInst').classList.toggle('active', g === 'sample');

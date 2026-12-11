@@ -52,7 +52,7 @@
     '▶ で再生します。チャンネルのカードをクリックすると ON/OFF、S ボタンでそのチャンネルだけを鳴らします。': 'Press ▶ to play. Click a channel card to switch it ON/OFF, or press S to hear only that channel.',
     'ピアノロールで各チャンネルの音の動きを見られます。クリックするとその位置へ移動します。': 'The piano roll shows what each channel plays; click it to jump to that point.',
     '主な機能': 'Features',
-    'チャンネルごとの ON/OFF・ソロ・音量（0〜200%）、OFF のチャンネルを小さく鳴らすモード': 'Per-channel ON/OFF, solo and volume (0–200%), and a mode that keeps OFF channels quietly audible',
+    'チャンネルごとの ON/OFF・ソロ・音量（0〜400%）、OFF のチャンネルを小さく鳴らすモード': 'Per-channel ON/OFF, solo and volume (0–400%), and a mode that keeps OFF channels quietly audible',
     '曲のループ位置を自動で見つけ、ゲームと同じようにループ再生': 'Finds the loop point automatically and loops like the game does',
     'ピアノロールと FFT（周波数）表示。チャンネルごと・音色ごと・楽器ごとに色分け': 'Piano roll and FFT (frequency) views, colored by channel, sample or instrument',
     '音色（波形データ）ごと、似た音色をまとめた楽器ごとの ON/OFF': 'ON/OFF by sample (waveform data) or by instrument (similar samples grouped)',
@@ -133,8 +133,8 @@
     '全て OFF': 'All OFF',
     'OFF を小さく鳴らす': 'Play OFF quietly',
     'OFF のチャンネルを消さずに、20% の音量で鳴らします': 'Play OFF channels at 20% volume instead of silencing them',
-    'クリックで ON/OFF ・ S でソロ ・ スライダーで音量（ダブルクリックで 100%）・ キーボード: 1〜8 で切替、Shift+1〜8 でソロ、0 で全て ON、Space で再生/一時停止、← → で 5 秒シーク':
-      'Click to switch ON/OFF · S for solo · slider for volume (double-click for 100%) · Keys: 1–8 toggle, Shift+1–8 solo, 0 all ON, Space play/pause, ← → seek 5 s',
+    'ON/OFF ボタンで切替 ・ S でソロ ・ バーの白い線を上下に動かして音量（0〜400%、ダブルクリックで 100%）・ キーボード: 1〜8 で切替、Shift+1〜8 でソロ、0 で全て ON、Space で再生/一時停止、← → で 5 秒シーク':
+      'ON/OFF button to toggle · S for solo · drag the white line on the bar for volume (0–400%, double-click for 100%) · Keys: 1–8 toggle, Shift+1–8 solo, 0 all ON, Space play/pause, ← → seek 5 s',
     'プレイリスト': 'Playlist',
 
     // psf.html
@@ -143,8 +143,8 @@
     'PlayStation の PSF ファイルをチャンネル別に ON/OFF して再生（試験版）': 'Play PlayStation PSF files with each channel switched ON/OFF (beta)',
     'PSF ファイルを .psflib と一緒にここにドロップ': 'Drop PSF files here together with their .psflib',
     'PSF の入手先：': 'Get PSF files:',
-    'クリックで ON/OFF ・ S でソロ ・ スライダーで音量（ダブルクリックで 100%）・ Space で再生/一時停止、← → で 5 秒シーク':
-      'Click to switch ON/OFF · S for solo · slider for volume (double-click for 100%) · Space play/pause, ← → seek 5 s',
+    'ON/OFF ボタンで切替 ・ S でソロ ・ バーの白い線を上下に動かして音量（0〜400%、ダブルクリックで 100%）・ Space で再生/一時停止、← → で 5 秒シーク':
+      'ON/OFF button to toggle · S for solo · drag the white line on the bar for volume (0–400%, double-click for 100%) · Space play/pause, ← → seek 5 s',
     'ランダムな組み合わせ・{n} 回目': 'random combination #{n}',
     'PSF ファイルではありません': 'Not a PSF file',
     'PlayStation 用の PSF（PSF1）ではありません': 'Not a PlayStation PSF (PSF1) file',

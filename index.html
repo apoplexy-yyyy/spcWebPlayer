@@ -21,12 +21,12 @@
   <meta property="og:image" content="https://apoplexy-yyyy.github.io/spcWebPlayer/og.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://apoplexy-yyyy.github.io/spcWebPlayer/og.png">
-  <link rel="stylesheet" href="css/style.css?v=1.15.0">
+  <link rel="stylesheet" href="css/style.css?v=1.16.0">
 </head>
 <body>
   <header>
     <div class="headRow">
-      <h1>SPC Channel Player <span class="version">v1.15.0</span></h1>
+      <h1>SPC Channel Player <span class="version">v1.16.0</span></h1>
       <div class="headTools">
       <a class="btn small ghost toPsf" href="psf.html" id="toPsf" data-i18n>PSF 版（β）</a>
       <button id="shareX" class="btn small shareBtn" type="button" title="X でこのページを共有" data-i18n-title><span aria-hidden="true">𝕏</span> <span data-i18n>共有</span></button>
@@ -120,7 +120,6 @@
       </div>
       <div id="channels" class="channels"></div>
       <div id="instruments" class="channels ch24 instruments" hidden></div>
-      <p class="hint" data-i18n>クリックで ON/OFF ・ S でソロ ・ スライダーで音量（ダブルクリックで 100%）・ キーボード: 1〜8 で切替、Shift+1〜8 でソロ、0 で全て ON、Space で再生/一時停止、← → で 5 秒シーク</p>
 
       <div class="viz">
         <div class="viz-head">
@@ -172,6 +171,7 @@
           </div>
         </div>
       </div>
+      <p class="hint" data-i18n>ON/OFF ボタンで切替 ・ S でソロ ・ バーの白い線を上下に動かして音量（0〜400%、ダブルクリックで 100%）・ キーボード: 1〜8 で切替、Shift+1〜8 でソロ、0 で全て ON、Space で再生/一時停止、← → で 5 秒シーク</p>
 
     </section>
 
@@ -193,7 +193,7 @@
       </ol>
       <h3 data-i18n>主な機能</h3>
       <ul>
-        <li data-i18n>チャンネルごとの ON/OFF・ソロ・音量（0〜200%）、OFF のチャンネルを小さく鳴らすモード</li>
+        <li data-i18n>チャンネルごとの ON/OFF・ソロ・音量（0〜400%）、OFF のチャンネルを小さく鳴らすモード</li>
         <li data-i18n>曲のループ位置を自動で見つけ、ゲームと同じようにループ再生</li>
         <li data-i18n>ピアノロールと FFT（周波数）表示。チャンネルごと・音色ごと・楽器ごとに色分け</li>
         <li data-i18n>音色（波形データ）ごと、似た音色をまとめた楽器ごとの ON/OFF</li>
@@ -222,16 +222,16 @@
     </nav>
   </footer>
 
-  <script src="js/i18n.js?v=1.15.0"></script>
-  <script src="js/smp.js?v=1.15.0"></script>
-  <script src="js/dsp.js?v=1.15.0"></script>
-  <script src="js/spc.js?v=1.15.0"></script>
-  <script src="js/timbre.js?v=1.15.0"></script>
-  <script src="js/scan.js?v=1.15.0"></script>
-  <script src="js/viz.js?v=1.15.0"></script>
-  <script src="js/roll.js?v=1.15.0"></script>
-  <script src="js/inst-panel.js?v=1.15.0"></script>
-  <script src="js/app.js?v=1.15.0"></script>
+  <script src="js/i18n.js?v=1.16.0"></script>
+  <script src="js/smp.js?v=1.16.0"></script>
+  <script src="js/dsp.js?v=1.16.0"></script>
+  <script src="js/spc.js?v=1.16.0"></script>
+  <script src="js/timbre.js?v=1.16.0"></script>
+  <script src="js/scan.js?v=1.16.0"></script>
+  <script src="js/viz.js?v=1.16.0"></script>
+  <script src="js/roll.js?v=1.16.0"></script>
+  <script src="js/inst-panel.js?v=1.16.0"></script>
+  <script src="js/app.js?v=1.16.0"></script>
   <script async src="https://adm.shinobi.jp/st/auto.js" data-admax-id="7a2e1a48a297d8ec0efe18382ec22882"></script>
 </body>
 </html>

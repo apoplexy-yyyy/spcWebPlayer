@@ -133,14 +133,14 @@
     layout() {
       const w = Math.max(100, Math.floor(this.canvas.parentElement.clientWidth));
       const LANE_HEIGHT = this.laneHeight;
-      const h = this.mode === 'mix' ? MIX_HEIGHT : LANE_HEIGHT * this.voices;
+      const h = this.mode === 'mix' ? (this.fitHeight ? this.fitHeight() : MIX_HEIGHT) : LANE_HEIGHT * this.voices;
       for (const c of [this.canvas, this.overlay]) {
         c.width = w; c.height = h; c.style.height = h + 'px';
       }
       this.axis.width = 44; this.axis.height = h; this.axis.style.height = h + 'px';
       this.col.height = h;
       this.colImg = this.colCtx.createImageData(1, h);
-      this.rowsMix = new Float32Array(MIX_HEIGHT);
+      this.rowsMix = new Float32Array(h);
       this.rowsLane = new Float32Array(LANE_HEIGHT);
       this.width = w; this.height = h;
       this.ctx.fillStyle = '#0e0f13';
@@ -222,7 +222,7 @@
       data.fill(0);
       const h = this.height;
       if (this.mode === 'mix') {
-        const rows = MIX_HEIGHT, map = this.getMap(rows), vals = this.rowsMix;
+        const rows = h, map = this.getMap(rows), vals = this.rowsMix;
         const acc = new Float32Array(rows * 3);
         for (let c = 0; c < V; c++) {
           if (!this.fft.magnitudes(dsp.viz[c], end, this.mag)) continue;

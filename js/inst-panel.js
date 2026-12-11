@@ -137,14 +137,12 @@
       const el = document.createElement('div');
       el.className = 'ch inst on';
       el.innerHTML =
-        `<button class="soloBtn" title="${tr('ソロ')}">S</button>` +
         `<div class="num"></div>` +
         `<div class="mv"><div class="meter"><i></i></div>` +
-        `<input class="chVol" type="range" min="0" max="200" step="5" value="${this.vol.get(key)}" title="${tr('音量（ダブルクリックで 100% に戻す）')}"></div>` +
+        `<input class="chVol" type="range" min="0" max="400" step="5" value="${this.vol.get(key)}" title="${tr('音量（ダブルクリックで 100% に戻す）')}"></div>` +
         `<div class="chVolVal">${this.vol.get(key)}%</div>` +
-        `<button class="toggle">ON</button>`;
+        `<div class="btns"><button class="toggle">ON</button><button class="soloBtn" title="${tr('ソロ')}">S</button></div>`;
       el.querySelector('.toggle').addEventListener('click', () => this.toggle(key));
-      el.querySelector('.meter').addEventListener('click', () => this.toggle(key));
       el.querySelector('.soloBtn').addEventListener('click', () => this.solo(key));
       const vol = el.querySelector('.chVol'), volVal = el.querySelector('.chVolVal');
       const setVol = (v) => { this.vol.set(key, v); vol.value = v; volVal.textContent = v + '%'; this.onChange(); };

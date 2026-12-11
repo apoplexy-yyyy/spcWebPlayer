@@ -229,7 +229,8 @@
 
     insts() { return this.group !== 'channel' && this.data ? unitsOf(this.data, this.group) : null; }
     laneCount() { const i = this.insts(); return i ? Math.max(1, i.length) : this.voices; }
-    wantHeight() { return this.mode === 'mix' ? MIX_HEIGHT : this.laneH * this.laneCount(); }
+    // fitHeight: optional () => px for the overlaid view (the page sizes it to fit the screen)
+    wantHeight() { return this.mode === 'mix' ? (this.fitHeight ? this.fitHeight() : MIX_HEIGHT) : this.laneH * this.laneCount(); }
 
     layout() {
       const w = Math.max(100, Math.floor(this.canvas.parentElement.clientWidth));
