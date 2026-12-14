@@ -254,3 +254,63 @@ header .headRow .headTools { margin-left: auto; }
 header { padding-bottom: 4px; }
 .ch-head { gap: 10px; }
 .ch-head h2 { flex: none; white-space: nowrap; }
+
+/* phones: one column in the order you use it — song and transport, seek, cards, roll, then options and files */
+@media (max-width: 600px) {
+  header { padding: 14px 12px 4px; }
+  header .headRow { row-gap: 6px; }
+  h1 { font-size: 20px; }
+  .version { font-size: 12px; }
+  header .headRow .sub { flex-basis: 100%; order: 1; font-size: 13px; }
+  header .headRow .headTools { order: 2; margin-left: 0; gap: 8px; }
+  main { padding: 8px 8px 24px; gap: 12px; }
+  footer { padding: 0 12px 24px; }
+
+  .player { display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 14px 12px; border-radius: 12px; }
+  .side, .mainCol { display: contents; }
+  .player .info { order: 1; }
+  .player .transport { order: 2; }
+  .player .seek { order: 3; }
+  .player .ch-head { order: 4; }
+  .player .channels { order: 5; }
+  .player .viz { order: 6; }
+  .player .hint { order: 7; }
+  .player .transport2 { order: 8; padding-top: 12px; border-top: 1px solid #2e313c; }
+  .player .drop { order: 9; }
+  .player:has(#play:disabled) .drop { order: 0; } /* nothing loaded yet: files first */
+
+  .title { font-size: 18px; }
+  .meta { font-size: 13px; }
+  .side .transport { gap: 8px; }
+  .side .time { flex-basis: auto; margin-left: auto; }
+  .side .transport2 .opt { flex-direction: row; align-items: center; gap: 10px; }
+  .side .transport2 .opt > span { flex: none; width: 7.5em; }
+  .side .transport2 select { flex: 1; min-width: 0; width: auto; padding: 6px; }
+
+  .ch-head { flex-direction: column; align-items: stretch; gap: 8px; }
+  .ch-actions { justify-content: flex-start; gap: 6px; }
+  .ch-actions .btn.small { padding: 5px 8px; font-size: 12px; }
+
+  /* the 8 SPC channels in one row too */
+  .channels { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+  .channels .ch { padding: 5px 2px 4px; gap: 4px; border-radius: 8px; container-type: inline-size; }
+  .channels .ch .num { font-size: 15px; }
+  .channels .ch .mv { height: 56px; }
+  .channels .ch .chVolVal { font-size: 9px; letter-spacing: -.04em; }
+  .channels .ch .btns { gap: 2px; }
+  .channels.ch24 { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; }
+  .channels.ch24 .ch { padding: 4px 1px 3px; }
+  .channels.ch24 .ch .mv { height: 44px; }
+  .channels.ch24 .ch .num { font-size: 11px; }
+
+  .viz-head { gap: 6px; }
+  .viz .segBtn { padding: 5px 8px; font-size: 12px; }
+  .viz-opts { gap: 8px; }
+  .about { padding: 16px 14px; font-size: 13px; }
+  .playlist { padding: 14px 12px; }
+}
+@container (max-width: 34px) {
+  .channels .ch .btns { flex-direction: column; }
+  .channels .ch .soloBtn { width: 100%; padding: 2px 0; }
+  .channels .ch .toggle { padding: 3px 0; }
+}
