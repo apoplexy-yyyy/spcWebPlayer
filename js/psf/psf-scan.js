@@ -23,7 +23,39 @@
   const TOLERANCE = 1000;       // ~23 ms: jitter allowed in the gap between two notes (drivers drift by a 60 Hz frame)
   const SLIP_MAX = 4410;        // 0.1 s: a few gaps may be off by up to this much (allowed about 1 in 64 notes)
 
+  const VOICE_SPREAD = 0.25 * SAMPLE_RATE; // per-voice loops this close count as the same period
+  const VOICE_AGREE = 0.6;      // voices holding this share of the notes must agree on it
+
   const FLAG_NOISE = 1, FLAG_KON = 2;
+
+  // Finds a loop in a key-on sequence (times t, keys k) as heard up to `now`.
+  // Returns { start, end } (one period, ending where the repetition was first heard) or null.
+  function findLoop(t, k, now) {
+    const n = t.length;
+    if (n < 16) return null;
+    for (let p = 1; p <= n >> 1; p++) {
+      if (k[n - 1] !== k[n - 1 - p]) continue;
+      const period = t[n - 1] - t[n - 1 - p];
+      if (period < MIN_PERIOD) continue;
+      // Compare the gaps between consecutive key-ons rather than the whole period:
+      // the tempo drifts by a frame now and then, so the loop length itself varies.
+      // A note now and then may also be a few frames late (e.g. 30 ms) while the rest matches:
+      // let a few of those through as long as the notes themselves are the same.
+      let i = n - 1, slips = 0;
+      while (i - p - 1 >= 0 && k[i] === k[i - p]) {
+        const d = Math.abs((t[i] - t[i - 1]) - (t[i - p] - t[i - p - 1]));
+        if (d > TOLERANCE) {
+          if (d > SLIP_MAX || ++slips > 1 + ((n - i) >> 6)) break;
+        }
+        i--;
+      }
+      const s = i + 1; // every event from s onwards repeats the event p earlier
+      if (n - s < p) continue;
+      if (now - t[s] < Math.max(MIN_CONFIRM, period)) continue;
+      return { start: t[s - p], end: t[s] };
+    }
+    return null;
+  }
   const FILTERS = [[0, 0], [60, 0], [115, -52], [98, -55], [122, -60]];
 
   // ---------- ADPCM sample analysis ----------
@@ -333,7 +365,7 @@
           const loop = this.detectLoop();
           if (loop) return this.finish(loop);
         }
-        if (pos >= MAX_SEC * SAMPLE_RATE) return this.finish({ type: 'none', scanned: pos });
+        if (pos >= MAX_SEC * SAMPLE_RATE) return this.finish(this.detectLoopByVoice() || { type: 'none', scanned: pos });
       }
       return null;
     }
@@ -345,30 +377,44 @@
     }
 
     detectLoop() {
-      const t = this.times, k = this.keys, n = t.length;
-      if (n < 16) return null;
-      for (let p = 1; p <= n >> 1; p++) {
-        if (k[n - 1] !== k[n - 1 - p]) continue;
-        const period = t[n - 1] - t[n - 1 - p];
-        if (period < MIN_PERIOD) continue;
-        // Compare the gaps between consecutive key-ons rather than the whole period:
-        // the tempo drifts by a frame now and then, so the loop length itself varies.
-        // A note now and then may also be a few frames late (e.g. 30 ms) while the rest matches:
-        // let a few of those through as long as the notes themselves are the same.
-        let i = n - 1, slips = 0;
-        while (i - p - 1 >= 0 && k[i] === k[i - p]) {
-          const d = Math.abs((t[i] - t[i - 1]) - (t[i - p] - t[i - p - 1]));
-          if (d > TOLERANCE) {
-            if (d > SLIP_MAX || ++slips > 1 + ((n - i) >> 6)) break;
-          }
-          i--;
-        }
-        const s = i + 1; // every event from s onwards repeats the event p earlier
-        if (n - s < p) continue;
-        if (this.emu.samplesPlayed - t[s] < Math.max(MIN_CONFIRM, period)) continue;
-        return { type: 'loop', loopStart: t[s - p], loopEnd: t[s] };
+      const r = findLoop(this.times, this.keys, this.emu.samplesPlayed);
+      return r && { type: 'loop', loopStart: r.start, loopEnd: r.end };
+    }
+
+    // Fallback once the scan gives up: some songs loop each voice on its own, and one voice's
+    // loop is a little longer than the rest (985 Evil Hormone: 2 voices loop every 54.95 s, the rest
+    // every 54.85 s), so the song as a whole never repeats exactly. Find each voice's own loop and
+    // accept the period that voices with most of the notes agree on.
+    detectLoopByVoice() {
+      const t = this.times, k = this.keys, now = this.emu.samplesPlayed;
+      const per = new Map();
+      for (let i = 0; i < t.length; i++) {
+        const v = k[i] >>> 16;
+        let e = per.get(v);
+        if (!e) per.set(v, e = { t: [], k: [] });
+        e.t.push(t[i]); e.k.push(k[i]);
       }
-      return null;
+      const found = [];
+      for (const e of per.values()) {
+        const r = findLoop(e.t, e.k, now);
+        if (r) found.push({ w: e.t.length, period: r.end - r.start, start: r.start });
+      }
+      let best = null;
+      for (const c of found) {
+        const group = found.filter((x) => Math.abs(x.period - c.period) <= VOICE_SPREAD);
+        const w = group.reduce((a, x) => a + x.w, 0);
+        if (!best || w > best.w || (w === best.w && c.period > best.period)) best = { w, period: c.period, group };
+      }
+      if (!best || best.w < VOICE_AGREE * t.length) return null;
+      // a few voices vary now and then and only settle late: take the values most of the notes agree on
+      const median = (key) => {
+        const g = best.group.slice().sort((a, b) => a[key] - b[key]);
+        let acc = 0;
+        for (const x of g) if ((acc += x.w) * 2 >= best.w) return x[key];
+        return g[g.length - 1][key];
+      };
+      const start = median('start'), period = median('period');
+      return { type: 'loop', loopStart: start, loopEnd: start + period, approx: true };
     }
 
     snapshotsFrom(from) {
