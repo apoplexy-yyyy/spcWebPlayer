@@ -249,7 +249,7 @@ main > *, .player > * { min-width: 0; }
 .side .drop .links .site { flex-wrap: wrap; justify-content: center; gap: 2px 8px; }
 /* title and subtitle on one line */
 header .headRow { flex-wrap: wrap; justify-content: flex-start; column-gap: 16px; row-gap: 4px; }
-header .headRow .sub { flex: 1; min-width: 0; margin: 0; }
+header .headRow .sub { flex: 0 1 auto; min-width: 0; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* never wraps: moves to its own line instead */
 header .headRow .headTools { margin-left: auto; }
 header { padding-bottom: 4px; }
 .ch-head { gap: 10px; }
@@ -261,28 +261,35 @@ header { padding-bottom: 4px; }
   header .headRow { row-gap: 6px; }
   h1 { font-size: 20px; }
   .version { font-size: 12px; }
-  header .headRow .sub { flex-basis: 100%; order: 1; font-size: 13px; }
+  header .headRow .sub { flex-basis: 100%; order: 1; font-size: clamp(10px, 3.4vw, 13px); }
   header .headRow .headTools { order: 2; margin-left: 0; gap: 8px; }
   main { padding: 8px 8px 24px; gap: 12px; }
   footer { padding: 0 12px 24px; }
 
-  .player { display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 14px 12px; border-radius: 12px; }
+  /* song and transport on the left, files on the right, everything else full width below */
+  .player { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 12px 10px; padding: 14px 12px; border-radius: 12px; }
   .side, .mainCol { display: contents; }
-  .player .info { order: 1; }
-  .player .transport { order: 2; }
+  .player > * > * { grid-column: 1 / -1; }
+  .player .info { order: 1; grid-column: 1; }
+  .player .transport { order: 2; grid-column: 1; align-self: start; }
+  .player .drop { grid-column: 2; grid-row: 1 / span 2; align-self: start; }
   .player .seek { order: 3; }
   .player .ch-head { order: 4; }
   .player .channels { order: 5; }
   .player .viz { order: 6; }
   .player .hint { order: 7; }
   .player .transport2 { order: 8; padding-top: 12px; border-top: 1px solid #2e313c; }
-  .player .drop { order: 9; }
-  .player:has(#play:disabled) .drop { order: 0; } /* nothing loaded yet: files first */
+  .side .drop { padding: 10px 8px; gap: 6px; font-size: 12px; }
+  .side .drop p { display: none; } /* no dragging files on a phone */
+  .side .drop .btn { padding: 7px 6px; font-size: 13px; }
+  .side .drop .links { font-size: 11px; gap: 4px; }
+  .icon { width: 34px; height: 34px; font-size: 14px; }
+  .icon.big { width: 44px; height: 44px; font-size: 18px; }
+  .side .transport { gap: 5px; }
+  .side .time { flex-basis: 100%; margin: 0; font-size: 14px; }
 
   .title { font-size: 18px; }
   .meta { font-size: 13px; }
-  .side .transport { gap: 8px; }
-  .side .time { flex-basis: auto; margin-left: auto; }
   .side .transport2 .opt { flex-direction: row; align-items: center; gap: 10px; }
   .side .transport2 .opt > span { flex: none; width: 7.5em; }
   .side .transport2 select { flex: 1; min-width: 0; width: auto; padding: 6px; }
@@ -291,13 +298,7 @@ header { padding-bottom: 4px; }
   .ch-actions { justify-content: flex-start; gap: 6px; }
   .ch-actions .btn.small { padding: 5px 8px; font-size: 12px; }
 
-  /* the 8 SPC channels in one row too */
-  .channels { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
-  .channels .ch { padding: 5px 2px 4px; gap: 4px; border-radius: 8px; container-type: inline-size; }
-  .channels .ch .num { font-size: 15px; }
-  .channels .ch .mv { height: 56px; }
-  .channels .ch .chVolVal { font-size: 9px; letter-spacing: -.04em; }
-  .channels .ch .btns { gap: 2px; }
+  .channels.ch24 .ch { container-type: inline-size; }
   .channels.ch24 { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; }
   .channels.ch24 .ch { padding: 4px 1px 3px; }
   .channels.ch24 .ch .mv { height: 44px; }
@@ -308,9 +309,4 @@ header { padding-bottom: 4px; }
   .viz-opts { gap: 8px; }
   .about { padding: 16px 14px; font-size: 13px; }
   .playlist { padding: 14px 12px; }
-}
-@container (max-width: 34px) {
-  .channels .ch .btns { flex-direction: column; }
-  .channels .ch .soloBtn { width: 100%; padding: 2px 0; }
-  .channels .ch .toggle { padding: 3px 0; }
 }
