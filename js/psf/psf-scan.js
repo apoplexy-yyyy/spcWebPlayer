@@ -21,6 +21,7 @@
   const MIN_CONFIRM = 30 * SAMPLE_RATE; // repetition must be confirmed for this long
   const SILENCE_END = 5 * SAMPLE_RATE;  // silence this long = song ended
   const TOLERANCE = 1000;       // ~23 ms: jitter allowed in the gap between two notes (drivers drift by a 60 Hz frame)
+  const SLIP_MAX = 4410;        // 0.1 s: a few gaps may be off by up to this much (allowed about 1 in 64 notes)
 
   const FLAG_NOISE = 1, FLAG_KON = 2;
   const FILTERS = [[0, 0], [60, 0], [115, -52], [98, -55], [122, -60]];
@@ -352,8 +353,16 @@
         if (period < MIN_PERIOD) continue;
         // Compare the gaps between consecutive key-ons rather than the whole period:
         // the tempo drifts by a frame now and then, so the loop length itself varies.
-        let i = n - 1;
-        while (i - p - 1 >= 0 && k[i] === k[i - p] && Math.abs((t[i] - t[i - 1]) - (t[i - p] - t[i - p - 1])) <= TOLERANCE) i--;
+        // A note now and then may also be a few frames late (e.g. 30 ms) while the rest matches:
+        // let a few of those through as long as the notes themselves are the same.
+        let i = n - 1, slips = 0;
+        while (i - p - 1 >= 0 && k[i] === k[i - p]) {
+          const d = Math.abs((t[i] - t[i - 1]) - (t[i - p] - t[i - p - 1]));
+          if (d > TOLERANCE) {
+            if (d > SLIP_MAX || ++slips > 1 + ((n - i) >> 6)) break;
+          }
+          i--;
+        }
         const s = i + 1; // every event from s onwards repeats the event p earlier
         if (n - s < p) continue;
         if (this.emu.samplesPlayed - t[s] < Math.max(MIN_CONFIRM, period)) continue;
