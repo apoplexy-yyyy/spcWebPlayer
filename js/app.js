@@ -323,6 +323,23 @@
     if (uiDelaySec > 0.02) setTimeout(show, uiDelaySec * 1000); else show();
   }
 
+  // Every pattern has had its loop: the playlist moves on (wrapping round) instead of starting the patterns over
+  function cycleFinished() {
+    if (!cycle.current || cycle.randomSubsets || !cycle.list.length || state.playlist.length < 2) return false;
+    return $('cycleMode').value === 'random' ? !cycle.bag.length : cycle.idx >= cycle.list.length - 1;
+  }
+
+  // At a loop boundary: switch to the next song once it is heard (the emulator renders a little ahead)
+  function advanceAfterCycle() {
+    if (!cycleFinished()) return false;
+    if (cycle.leaving) return true;
+    cycle.leaving = true;
+    const from = state.index, next = (state.index + 1) % state.playlist.length;
+    const delay = Math.max(0, (state.emu.samplesPlayed - playPos()) / SAMPLE_RATE);
+    setTimeout(() => { if (state.index === from && state.playing) selectTrack(next, true); }, delay * 1000);
+    return true;
+  }
+
   function switchPattern() {
     const delay = Math.max(0, (state.emu.samplesPlayed - playPos()) / SAMPLE_RATE);
     applyPattern(nextPattern(), delay);
@@ -347,6 +364,7 @@
 
   // Song starts over (new track / stop): first pass plays everything again
   function restartCycle() {
+    cycle.leaving = false;
     if (!cycleActive()) return;
     cycle.key = '';
     cycle.current = 0;
@@ -438,7 +456,7 @@
     if (cycling && cycle.nextB === null) cycle.nextB = computeNextBoundary(emu.samplesPlayed);
     const checkBoundary = () => {
       if (cycling && cycle.nextB !== null && emu.samplesPlayed >= cycle.nextB) {
-        switchPattern();
+        if (!advanceAfterCycle()) switchPattern();
         cycle.nextB = computeNextBoundary(emu.samplesPlayed + 1);
       }
     };
@@ -634,6 +652,7 @@
       // play the same song again from the very beginning
       state.emu.restart();
       resetPosition();
+      if (cycleActive() && cycleFinished()) { selectTrack((state.index + 1) % state.playlist.length, true); return; }
       if (cycleActive()) applyPattern(nextPattern());
       else applyMute();
       state.playing = true;
