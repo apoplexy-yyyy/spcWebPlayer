@@ -273,12 +273,12 @@ header { padding-bottom: 4px; }
   .player .info { order: 1; grid-column: 1; }
   .player .transport { order: 2; grid-column: 1; align-self: start; }
   .player .drop { grid-column: 2; grid-row: 1 / span 2; align-self: start; }
-  .player .seek { order: 3; }
-  .player .ch-head { order: 4; }
-  .player .channels { order: 5; }
-  .player .viz { order: 6; }
-  .player .hint { order: 7; }
-  .player .transport2 { order: 8; padding-top: 12px; border-top: 1px solid #2e313c; }
+  .player .transport2 { order: 3; gap: 6px; }
+  .player .seek { order: 4; }
+  .player .ch-head { order: 5; }
+  .player .channels { order: 6; }
+  .player .viz { order: 7; }
+  .player .hint { order: 8; }
   .side .drop { padding: 10px 8px; gap: 6px; font-size: 12px; }
   .side .drop p { display: none; } /* no dragging files on a phone */
   .side .drop .btn { padding: 7px 6px; font-size: 13px; }
