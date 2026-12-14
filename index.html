@@ -23,12 +23,12 @@
   <meta property="og:image" content="https://apoplexy-yyyy.github.io/spcWebPlayer/og.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://apoplexy-yyyy.github.io/spcWebPlayer/og.png">
-  <link rel="stylesheet" href="css/style.css?v=1.21.0">
+  <link rel="stylesheet" href="css/style.css?v=1.22.0">
 </head>
 <body>
   <header>
     <div class="headRow">
-      <h1>SPC Channel Player <span class="version">v1.21.0</span></h1>
+      <h1>SPC Channel Player <span class="version">v1.22.0</span></h1>
       <p class="sub" data-i18n>SPC ファイルをチャンネル別に ON/OFF して再生</p>
       <div class="headTools">
       <a class="btn small ghost toPsf" href="psf.html" id="toPsf" data-i18n>PSF 版（β）</a>
@@ -89,6 +89,7 @@
             <input id="file" type="file" accept=".spc" multiple hidden>
           </label>
           <button id="demo" class="btn ghost" type="button" data-i18n>テスト曲を読み込む</button>
+          <button id="forget" class="btn small ghost forget" type="button" title="ドロップしたファイルはこのブラウザの中だけに保存され、次に開いたときプレイリストに戻ります" data-i18n-title hidden></button>
           <div class="links">
             <span data-i18n>SPC の入手先：</span>
             <span class="site">Zophar's Domain
@@ -213,7 +214,7 @@
         <dt data-i18n>SPC ファイルはどこで手に入りますか？</dt>
         <dd data-i18n>ファイルを選ぶボタンの下の「SPC の入手先」にあるサイトで、ゲームごとにまとめて配布されています。</dd>
         <dt data-i18n>ファイルはアップロードされますか？</dt>
-        <dd data-i18n>いいえ。読み込みも演奏の計算もすべてブラウザの中で行い、外部には送りません。</dd>
+        <dd data-i18n>いいえ。読み込みも演奏の計算もすべてブラウザの中で行い、外部には送りません。開いたファイルは次回のためにこのブラウザの中にだけ保存され、「覚えたファイルを消す」で消せます。</dd>
         <dt data-i18n>PlayStation の曲も再生できますか？</dt>
         <dd data-i18n>右上の「PSF 版（β）」から、PlayStation の PSF ファイル用のページを開けます。</dd>
       </dl>
@@ -228,16 +229,17 @@
     </nav>
   </footer>
 
-  <script src="js/i18n.js?v=1.21.0"></script>
-  <script src="js/smp.js?v=1.21.0"></script>
-  <script src="js/dsp.js?v=1.21.0"></script>
-  <script src="js/spc.js?v=1.21.0"></script>
-  <script src="js/timbre.js?v=1.21.0"></script>
-  <script src="js/scan.js?v=1.21.0"></script>
-  <script src="js/viz.js?v=1.21.0"></script>
-  <script src="js/roll.js?v=1.21.0"></script>
-  <script src="js/inst-panel.js?v=1.21.0"></script>
-  <script src="js/app.js?v=1.21.0"></script>
+  <script src="js/i18n.js?v=1.22.0"></script>
+  <script src="js/smp.js?v=1.22.0"></script>
+  <script src="js/dsp.js?v=1.22.0"></script>
+  <script src="js/spc.js?v=1.22.0"></script>
+  <script src="js/timbre.js?v=1.22.0"></script>
+  <script src="js/scan.js?v=1.22.0"></script>
+  <script src="js/viz.js?v=1.22.0"></script>
+  <script src="js/roll.js?v=1.22.0"></script>
+  <script src="js/inst-panel.js?v=1.22.0"></script>
+  <script src="js/file-store.js?v=1.22.0"></script>
+  <script src="js/app.js?v=1.22.0"></script>
   <script async src="https://adm.shinobi.jp/st/auto.js" data-admax-id="7a2e1a48a297d8ec0efe18382ec22882"></script>
 </body>
 </html>

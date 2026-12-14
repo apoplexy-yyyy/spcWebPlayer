@@ -49,6 +49,7 @@ node server.js
 ## 操作
 
 - SPC ファイルをドロップする（複数ファイルを入れるとプレイリストになります）
+- ドロップしたファイルはブラウザ（IndexedDB）に保存され、次に開いたときプレイリストに戻ります（自動では再生しません）。同じ名前のファイルは置き換えます。外部には送りません。「覚えたファイルを消す」で消せます（SPC 版と PSF 版は別々に保存。PSF 版は .psflib も一緒に保存）。「テスト曲を読み込む」の曲は保存しません
 - チャンネルのボタンをクリック、または `1`〜`8` キー：ON/OFF の切り替え
 - `S` ボタン、または `Shift`+`1`〜`8`：ソロ（もう一度押すと全チャンネル ON に戻る）
 - 各チャンネルのバーの白い線：上下に動かしてそのチャンネルの音量（0〜400%、ダブルクリックで 100% に戻る）。バーは音の大きさのメーターも兼ねる
@@ -111,6 +112,7 @@ SPC は途中から再生できない形式です。そこで曲を読み込む�
 | `js/scan-worker.js` | `scan.js` を裏で動かす Web Worker |
 | `js/viz.js` | FFT とスペクトログラムの描画 |
 | `js/app.js` | UI、Web Audio への出力、シーク |
+| `js/file-store.js` | ドロップしたファイルをブラウザ（IndexedDB）に保存し、次回プレイリストに戻す |
 | `tools/make-sample-song.js` | サンプル曲 `samples/clash-of-rivals.spc` を生成（BRR エンコーダー、音色の合成、譜面、演奏プログラム） |
 | `tools/make-test-spc.js` | テスト用の `samples/test.spc` を生成 |
 | `tools/render-wav.js` | SPC を WAV に書き出す（`node tools/render-wav.js in.spc out.wav 秒数 ミュートマスク16進`） |

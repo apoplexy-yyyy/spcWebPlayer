@@ -792,13 +792,39 @@
       list.push({ name: f.name, buffer: await f.arrayBuffer() });
     }
     addBuffers(list);
+    window.FileStore.put('spc', list).then(refreshSaved);
+  }
+
+  // A file already in the playlist (same name) is replaced rather than added twice
+  function mergeIntoPlaylist(list) {
+    let first = -1;
+    for (const f of list) {
+      let i = state.playlist.findIndex((x) => x.name === f.name);
+      if (i >= 0) state.playlist[i] = f; else i = state.playlist.push(f) - 1;
+      if (first < 0) first = i;
+    }
+    return first;
   }
 
   function addBuffers(list) {
     if (!list.length) return;
-    const start = state.playlist.length;
-    state.playlist.push(...list);
-    selectTrack(start, true);
+    selectTrack(mergeIntoPlaylist(list), true);
+  }
+
+  // ---------- files remembered in this browser ----------
+  async function restoreSaved() {
+    const saved = await window.FileStore.getAll('spc');
+    showSaved(saved.length);
+    if (!saved.length || state.playlist.length) return; // something was opened meanwhile
+    mergeIntoPlaylist(saved.map(({ name, buffer }) => ({ name, buffer })));
+    selectTrack(0, false);
+  }
+  async function refreshSaved() { showSaved((await window.FileStore.getAll('spc')).length); }
+  function showSaved(n) {
+    const b = $('forget');
+    b.hidden = !n;
+    b.dataset.n = n;
+    b.textContent = t('覚えたファイルを消す（{n} 曲）', { n });
   }
 
   function renderPlaylist() {
@@ -957,6 +983,13 @@
         showError(t(errMsg));
       }
     };
+    $('forget').addEventListener('click', async () => {
+      if (!confirm(t('このブラウザに覚えたファイルを消しますか？（いまのプレイリストはこのまま残ります）'))) return;
+      await window.FileStore.clear('spc');
+      showSaved(0);
+    });
+    window.I18N.onChange(() => showSaved(+$('forget').dataset.n || 0));
+    restoreSaved();
     $('demo').addEventListener('click', () => loadBundled('clash-of-rivals.spc', 'テスト曲を読み込めませんでした（ローカルサーバー経由で開いてください: node server.js）'));
 
     $('play').addEventListener('click', () => (state.playing ? pause() : play()));

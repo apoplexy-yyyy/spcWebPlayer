@@ -700,10 +700,40 @@
       if (read.length) showError(t('PSF ファイル（.psf / .minipsf）が見つかりません。.psflib だけでは再生できません'));
       return;
     }
-    const start = state.playlist.length;
-    state.playlist.push(...songs);
+    const start = mergeIntoPlaylist(songs);
     renderPlaylist();
     if (state.index < 0 || !state.playing) selectTrack(start, true);
+    window.FileStore.put('psf', [...read.filter((f) => !isSong(f.name)), ...songs]).then(refreshSaved);
+  }
+
+  // A song already in the playlist (same name) is replaced rather than added twice
+  function mergeIntoPlaylist(list) {
+    let first = -1;
+    for (const f of list) {
+      let i = state.playlist.findIndex((x) => x.name === f.name);
+      if (i >= 0) state.playlist[i] = f; else i = state.playlist.push(f) - 1;
+      if (first < 0) first = i;
+    }
+    return first;
+  }
+
+  // ---------- files remembered in this browser (songs and their .psflib) ----------
+  async function restoreSaved() {
+    const saved = await window.FileStore.getAll('psf');
+    const songs = saved.filter((f) => isSong(f.name));
+    showSaved(songs.length);
+    if (!songs.length || state.playlist.length) return; // something was opened meanwhile
+    for (const f of saved) if (!isSong(f.name)) state.libs.set(f.name.toLowerCase(), f.buffer);
+    mergeIntoPlaylist(songs.map(({ name, buffer }) => ({ name, buffer })));
+    renderPlaylist();
+    selectTrack(0, false);
+  }
+  async function refreshSaved() { showSaved((await window.FileStore.getAll('psf')).filter((f) => isSong(f.name)).length); }
+  function showSaved(n) {
+    const b = $('forget');
+    b.hidden = !n;
+    b.dataset.n = n;
+    b.textContent = t('覚えたファイルを消す（{n} 曲）', { n });
   }
 
   function renderPlaylist() {
@@ -933,6 +963,13 @@
     updateTransport();
 
     $('file').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
+    $('forget').addEventListener('click', async () => {
+      if (!confirm(t('このブラウザに覚えたファイルを消しますか？（いまのプレイリストはこのまま残ります）'))) return;
+      await window.FileStore.clear('psf');
+      showSaved(0);
+    });
+    window.I18N.onChange(() => showSaved(+$('forget').dataset.n || 0));
+    restoreSaved();
     const drop = $('drop');
     ['dragenter', 'dragover'].forEach((ty) => document.addEventListener(ty, (e) => { e.preventDefault(); drop.classList.add('over'); }));
     ['dragleave', 'drop'].forEach((ty) => document.addEventListener(ty, (e) => {
