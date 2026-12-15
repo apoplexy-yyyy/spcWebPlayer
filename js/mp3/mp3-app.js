@@ -154,9 +154,107 @@
   function onSongEnd() {
     const mode = $('repeatMode').value;
     const n = state.playlist.length;
+    if (cycleReady()) {
+      // part cycling: play the song again with the next pattern; once every pattern has had its turn, go on as set
+      if (!cycleFinished()) { applyPattern(nextPattern()); seekTo(0); if (!state.playing) play(); return; }
+      resetCycle();
+    }
     if (mode === 'one' || (mode === 'all' && n === 1)) { seekTo(0); if (!state.playing) play(); return; }
     if (state.index < n - 1 || mode === 'all') { selectTrack((state.index + 1) % n, true); return; }
     stop();
+  }
+
+  // ---------- part cycling (like the channel shuffle of the SPC / PSF pages) ----------
+  // The first time through plays every part; each time the song ends it plays again with the next ON/OFF pattern.
+  const cycle = { key: '', list: [], idx: -1, bag: [], current: 0 };
+  const popcount = (m) => { let c = 0; while (m) { c += m & 1; m >>>= 1; } return c; };
+
+  function cycleActive() { return $('cycleMode').value !== 'off'; }
+  function cycleReady() { return cycleActive() && state.separated && state.tracks.length > 1; }
+
+  function buildPatterns() {
+    const n = state.tracks.length, type = $('cyclePattern').value;
+    const key = state.tracks.map((tr) => tr.key).join(',') + ':' + type;
+    if (key === cycle.key) return;
+    cycle.key = key;
+    cycle.idx = -1;
+    cycle.bag = [];
+    const list = [];
+    if (type === 'solo') for (let v = 0; v < n; v++) list.push(1 << v);
+    else {
+      for (let m = 1; m < (1 << n); m++) list.push(m);
+      list.sort((a, b) => popcount(a) - popcount(b) || a - b);
+    }
+    cycle.list = list;
+  }
+
+  function nextPattern() {
+    buildPatterns();
+    const list = cycle.list;
+    if ($('cycleMode').value === 'random') {
+      if (!cycle.bag.length) {
+        const bag = list.slice();
+        for (let i = bag.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [bag[i], bag[j]] = [bag[j], bag[i]];
+        }
+        if (bag.length > 1 && bag[bag.length - 1] === cycle.current) [bag[0], bag[bag.length - 1]] = [bag[bag.length - 1], bag[0]];
+        cycle.bag = bag;
+      }
+      const m = cycle.bag.pop();
+      cycle.idx = list.indexOf(m);
+      return m;
+    }
+    cycle.idx = (cycle.idx + 1) % list.length;
+    return list[cycle.idx];
+  }
+
+  function applyPattern(mask) {
+    cycle.current = mask;
+    state.tracks.forEach((tr, v) => { pref(tr.key).on = !!(mask & (1 << v)); });
+    applyGains();
+    updateCards();
+    updateCycleStatus();
+  }
+
+  function cycleFinished() {
+    if (!cycle.current || !cycle.list.length) return false;
+    return $('cycleMode').value === 'random' ? !cycle.bag.length : cycle.idx >= cycle.list.length - 1;
+  }
+
+  // New song, new parts or cycling turned off: start over with every part ON
+  function resetCycle() {
+    const was = cycle.current;
+    cycle.key = '';
+    cycle.current = 0;
+    cycle.idx = -1;
+    cycle.bag = [];
+    if (was) {
+      for (const k in state.prefs) state.prefs[k].on = true;
+      applyGains();
+      updateCards();
+    }
+    updateCycleStatus();
+  }
+
+  function onCycleSettingsChanged() {
+    localStorage.setItem('stemCycle', $('cycleMode').value);
+    localStorage.setItem('stemCyclePattern', $('cyclePattern').value);
+    if (!cycleActive()) { resetCycle(); return; }
+    cycle.key = '';
+    // switched on (or the pattern type changed) while a separated song plays: start right away
+    if (cycleReady() && state.playing) applyPattern(nextPattern());
+    updateCycleStatus();
+  }
+
+  function updateCycleStatus() {
+    const el = $('cycleStatus');
+    if (!el) return;
+    if (!cycleActive()) { el.textContent = ''; return; }
+    if (!cycle.current) { el.textContent = t('1 回目は全パート、曲が終わるたびに切り替えます'); return; }
+    const names = state.tracks.filter((tr, v) => cycle.current & (1 << v)).map((tr) => t((STEM_INFO[tr.key] || { label: tr.key }).label)).join('+');
+    const progress = $('cycleMode').value === 'random' ? t('ランダム・一巡まであと {n}', { n: cycle.bag.length }) : `${cycle.idx + 1}/${cycle.list.length}`;
+    el.textContent = `${names}（${progress}）`;
   }
 
   function updateTransport() {
@@ -602,6 +700,7 @@
     if (!item) return;
     const seq = ++selectSeq;
     if (state.playing) { nodes.forEach(stopSrc); state.playing = false; }
+    if (i !== state.index) resetCycle();
     state.index = i;
     state.pausedAt = 0;
     hideError();
@@ -884,6 +983,7 @@
     seek.addEventListener('change', () => { state.seekDrag = false; seekTo(Number(seek.value)); });
     $('model').addEventListener('change', () => {
       localStorage.setItem('stemModel', modelId());
+      resetCycle();
       const it = current();
       showCurrentTracks();
       if (it && it.audio) maybeSeparate(it, false, true);
@@ -896,6 +996,12 @@
       updateSepUI();
     });
     $('sepRetry').addEventListener('click', () => { const it = current(); if (it) { it.sepError = null; maybeSeparate(it, false, true); } });
+    for (const id of ['cycleMode', 'cyclePattern']) {
+      const v = localStorage.getItem(id === 'cycleMode' ? 'stemCycle' : 'stemCyclePattern');
+      if (v && [...$(id).options].some((o) => o.value === v)) $(id).value = v;
+      $(id).addEventListener('change', onCycleSettingsChanged);
+    }
+    updateCycleStatus();
     $('allOn').addEventListener('click', () => setAll(true));
     $('allOff').addEventListener('click', () => setAll(false));
     $('quietOff').addEventListener('click', () => setQuietOff(!state.quietOff));

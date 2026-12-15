@@ -21,12 +21,12 @@
   <meta property="og:image" content="https://apoplexy-yyyy.github.io/spcWebPlayer/og.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://apoplexy-yyyy.github.io/spcWebPlayer/og.png">
-  <link rel="stylesheet" href="css/style.css?v=1.26.0">
+  <link rel="stylesheet" href="css/style.css?v=1.27.0">
 </head>
 <body class="mp3Page">
   <header>
     <div class="headRow">
-      <h1>Stem Player <span class="beta">β</span> <span class="version">v1.26.0</span></h1>
+      <h1>Stem Player <span class="beta">β</span> <span class="version">v1.27.0</span></h1>
       <p class="sub" data-i18n>MP3 をブラウザの中で AI 音源分離して、パートごとに ON/OFF して再生（試験版）</p>
       <div class="headTools">
         <a class="btn small ghost" href="index.html" data-page="index.html" data-i18n>SPC 版へ</a>
@@ -67,6 +67,20 @@
               <option value="none" data-i18n>次の曲へ（最後の曲で停止）</option>
             </select>
           </label>
+          <label class="opt" title="曲が終わるたびに、パートの ON/OFF パターンを切り替えてもう一度再生します（一巡したら「曲の終わり」の設定どおりに進みます）" data-i18n-title><span data-i18n>パートの切り替え</span>
+            <select id="cycleMode">
+              <option value="off" selected data-i18n>オフ</option>
+              <option value="seq" data-i18n>順番に</option>
+              <option value="random" data-i18n>ランダム</option>
+            </select>
+          </label>
+          <label class="opt"><span data-i18n>パートのパターン</span>
+            <select id="cyclePattern">
+              <option value="solo" selected data-i18n>1 パートごと</option>
+              <option value="all" data-i18n>パートの全組み合わせ</option>
+            </select>
+          </label>
+          <span id="cycleStatus" class="cycleStatus"></span>
           <div id="sepBox" class="sepBox" hidden>
             <div class="sepBar"><i id="sepFill"></i></div>
             <div id="sepStatus" class="sepStatus"></div>
@@ -151,10 +165,10 @@
     </nav>
   </footer>
 
-  <script src="js/i18n.js?v=1.26.0"></script>
-  <script src="js/file-store.js?v=1.26.0"></script>
-  <script src="js/mp3/sep-models.js?v=1.26.0"></script>
-  <script src="js/mp3/mp3-app.js?v=1.26.0"></script>
+  <script src="js/i18n.js?v=1.27.0"></script>
+  <script src="js/file-store.js?v=1.27.0"></script>
+  <script src="js/mp3/sep-models.js?v=1.27.0"></script>
+  <script src="js/mp3/mp3-app.js?v=1.27.0"></script>
   <script async src="https://adm.shinobi.jp/st/auto.js" data-admax-id="7a2e1a48a297d8ec0efe18382ec22882"></script>
 </body>
 </html>
