@@ -311,3 +311,22 @@ header { padding-bottom: 4px; }
   .playlist { padding: 14px 12px; }
 }
 .drop .forget { font-size: 12px; }
+
+/* Stem Player (mp3.html) */
+.channels.stems { grid-template-columns: repeat(var(--n, 4), minmax(0, 96px)); justify-content: start; gap: 8px; min-height: 40px; }
+.stems .ch .num { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.stems .ch .mv { height: 80px; }
+.stems .ch .dl { border: 0; border-radius: 5px; width: 100%; padding: 2px 0; cursor: pointer; font-size: 12px; font-family: inherit; background: #3a3d4a; color: var(--muted); }
+.stems .ch .dl:hover { color: var(--text); }
+.mp3Page .side .transport2 { flex-wrap: nowrap; } /* one column: the long menu must not widen it */
+.sepBox { display: grid; gap: 6px; }
+.sepBar { height: 6px; border-radius: 3px; background: var(--panel2); overflow: hidden; }
+.sepBar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+.sepBox.done .sepBar i { background: var(--on); }
+.sepStatus { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.sepBox .btn { justify-self: start; }
+.wave-body { min-height: 46px; }
+.waveCanvas { cursor: pointer; height: 46px; }
+@media (max-width: 600px) {
+  .channels.stems { grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 5px; max-width: calc(var(--n, 4) * 100px); }
+}

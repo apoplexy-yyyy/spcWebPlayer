@@ -1,9 +1,9 @@
 // Remembers dropped files in this browser (IndexedDB), so the playlist comes back on the next visit.
-// Nothing leaves the browser. Each page keeps its own list ('spc' / 'psf'); a file with the same name replaces the old one.
+// Nothing leaves the browser. Each page keeps its own list ('spc' / 'psf' / 'mp3'); a file with the same name replaces the old one.
 (function () {
   'use strict';
 
-  const DB = 'spcWebPlayer', VERSION = 1, STORES = ['spc', 'psf'];
+  const DB = 'spcWebPlayer', VERSION = 2, STORES = ['spc', 'psf', 'mp3'];
   let dbPromise = null;
 
   function open() {

@@ -32,6 +32,21 @@ node server.js
 - 「楽器ごと」は、波形が似ている音色を自動でまとめて 1 つの楽器として扱います（倍音のバランス、スペクトルの形、明るさ、立ち上がり、ノイズっぽさに加えて、曲の中で同じエンベロープ（ADSR）設定で鳴らされているか、使う音域が低い方から順につながっているかも見ます）。ピアノロール、ON/OFF、ランダム切り替えが楽器単位になります。まとめ方は推定なので、違う楽器が一緒になったり、同じ楽器が分かれたりすることがあります。「まとめる…」で楽器を選んで手でまとめることもでき、曲ごとにブラウザに保存されます（「自動のまとめ方に戻す」で取り消し）
 - まだ試験版です。BIOS の真似が足りない曲は鳴らないことがあります。補間フィルタは近似です
 
+## 音源分離版 Stem Player（試験版）
+
+`mp3.html` は、MP3 などの曲を AI の音源分離モデルでパートに分けて、パートごとに ON/OFF・ソロ・音量を変えて再生するページです。
+
+- 曲をドロップするとすぐ原曲で再生でき、裏（Web Worker）で分離が終わるとパートのカードに切り替わります。分離はブラウザの中で行い、曲は外部に送りません
+- 計算は [ONNX Runtime Web](https://onnxruntime.ai/)（CDN から読み込み）で、WebGPU が使えれば WebGPU、なければ CPU（WebAssembly）です。GitHub Pages ではクロスオリジン分離ができないため、CPU は 1 スレッドで遅めです
+- モデルは初めて使うときに Hugging Face からダウンロードし、ブラウザの Cache Storage に保存します（リポジトリには入れていません）
+  - HTDemucs（4 パート：ボーカル・ドラム・ベース・その他）：Meta の Demucs v4、MIT。ONNX は Healthykid/htdemucs-onnx。STFT と逆 STFT はモデルの外（`js/mp3/sep-dsp.js`）で計算します
+  - MDX-Net Kim Vocal 2 / Voc FT / Inst HQ 4（2 パート：ボーカルと伴奏）：Ultimate Vocal Remover で配布されているモデル。ミラーは aaatmy/uvr-mdx-net-onnx。主パートをモデルで出し、もう片方は原曲から引いて作ります
+  - 6 パート版の HTDemucs 6s（StemSplitio/htdemucs-6s-onnx）も試しましたが、ONNX Runtime Web に必要な演算がなく読み込めないため外しています
+- 曲は約 7.8 秒（Demucs）／約 5.9 秒（MDX）ずつに分けて計算し、つなぎ目を重ねて混ぜます
+- 分離した曲はメモリに数曲ぶん残し、再生中の曲が終わったらプレイリストの次の曲を先に分離しておきます
+- 各パートは ⤓ で WAV に書き出せます
+- ドロップした曲はブラウザ（IndexedDB）に保存し、次に開いたときプレイリストに戻ります（分離結果は保存しません。▶ を押すと分離を始めます）
+
 ## 表示言語
 
 右上の `ja` / `en` ボタンで日本語と英語を切り替えます。URL に `?lang=en`（または `?lang=ja`）を付けると、その言語で開きます（例：https://apoplexy-yyyy.github.io/spcWebPlayer/?lang=en）。ボタンで切り替えると URL も書き換わるので、そのまま共有できます。
@@ -112,6 +127,10 @@ SPC は途中から再生できない形式です。そこで曲を読み込む�
 | `js/scan-worker.js` | `scan.js` を裏で動かす Web Worker |
 | `js/viz.js` | FFT とスペクトログラムの描画 |
 | `js/app.js` | UI、Web Audio への出力、シーク |
+| `mp3.html`, `js/mp3/mp3-app.js` | 音源分離版のページ、Web Audio での再生、パートのカード、波形表示 |
+| `js/mp3/sep-worker.js` | 音源分離の Web Worker（モデルのダウンロードと保存、ONNX Runtime Web での推論、曲の分割とつなぎ合わせ） |
+| `js/mp3/sep-dsp.js` | 分離モデル用の STFT／逆 STFT（torch と同じ計算。2 のべき乗以外の長さは Bluestein 法の FFT） |
+| `js/mp3/sep-models.js` | 分離モデルの一覧（URL、サイズ、パート、計算方法） |
 | `js/file-store.js` | ドロップしたファイルをブラウザ（IndexedDB）に保存し、次回プレイリストに戻す |
 | `tools/make-sample-song.js` | サンプル曲 `samples/clash-of-rivals.spc` を生成（BRR エンコーダー、音色の合成、譜面、演奏プログラム） |
 | `tools/make-test-spc.js` | テスト用の `samples/test.spc` を生成 |

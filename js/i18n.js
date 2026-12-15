@@ -170,6 +170,63 @@
     'テスト曲を読み込めませんでした（ローカルサーバー経由で開いてください: node server.js）':
       'Could not load the test song (open the page through the local server: node server.js)',
 
+    // mp3.html (Stem Player)
+    '音源分離（β）': 'Stem separation (beta)',
+    'MP3 をブラウザの中で AI 音源分離して、パートごとに ON/OFF して再生（試験版）': 'Split MP3s into parts with AI right in your browser, and play each part ON/OFF (beta)',
+    '分離モデル': 'Separation model',
+    '曲の終わり': 'At the end of a song',
+    '次の曲へ（最後の次は最初）': 'Next song (wrap to the first)',
+    '同じ曲をくり返す': 'Repeat the song',
+    '次の曲へ（最後の曲で停止）': 'Next song (stop after the last)',
+    '分離を中止': 'Stop separating',
+    'このモデルで分離する': 'Separate with this model',
+    'MP3 などの音声ファイルをここにドロップ': 'Drop MP3 or other audio files here',
+    'パート': 'Parts',
+    'OFF のパートを消さずに、10% の音量で鳴らします': 'Play OFF parts at 10% volume instead of muting them',
+    '電源マークで ON/OFF ・ S でソロ ・ バーの白い線を上下に動かして音量（0〜400%、ダブルクリックで 100%）・ ⤓ でそのパートを WAV で保存 ・ 波形をクリックでシーク ・ Space で再生/一時停止、← → で 5 秒シーク':
+      'Power icon: ON/OFF · S: solo · drag the white line on the bar for volume (0–400%, double-click for 100%) · ⤓: save that part as WAV · click the waveform to seek · Space: play/pause, ← →: seek 5 s',
+    'Stem Player について': 'About Stem Player',
+    'MP3 などの曲を、AI の音源分離モデルでボーカル・ドラム・ベースなどのパートに分けて、パートごとに ON/OFF して聴ける Web プレイヤーです（試験版）。分離の計算はすべてこのブラウザの中（WebGPU、なければ CPU）で行い、曲のファイルは外部に送りません。':
+      'A web player (beta) that splits songs such as MP3s into parts like vocals, drums and bass with an AI source-separation model, so you can switch each part ON or OFF. All of the separation runs inside this browser (on WebGPU, or the CPU without it); your songs are never sent anywhere.',
+    '曲のファイルをこのページにドロップします。すぐに原曲のまま再生できます。': 'Drop song files onto this page. You can play the original right away.',
+    '選んだモデルで分離が始まります。初めて使うモデルは最初にダウンロードします（60〜90 MB。次からはブラウザに保存したものを使います）。': 'Separation starts with the chosen model. A model is downloaded the first time you use it (60–90 MB; after that the copy saved in your browser is used).',
+    '分離が終わるとパートのカードが出ます。クリックで ON/OFF、S でそのパートだけを鳴らします。': 'When it finishes, a card appears for each part. Click to switch it ON/OFF; S plays that part alone.',
+    '分離にはどれくらいかかりますか？': 'How long does separation take?',
+    'パソコンと曲の長さしだいです。WebGPU が使えるブラウザ（Chrome や Edge など）なら 4 分の曲で 1〜数分ほど、CPU だけだとその何倍もかかります。分離しているあいだも原曲は再生できます。':
+      'It depends on your computer and the song length. In a browser with WebGPU (such as Chrome or Edge) a 4-minute song takes about one to a few minutes; on the CPU alone it takes several times longer. You can play the original while it works.',
+    'いいえ。曲の読み込みも分離もすべてブラウザの中で行い、外部には送りません。ネットワークを使うのは、モデルと計算用のプログラム（ONNX Runtime）を最初にダウンロードするときだけです。開いたファイルは次回のためにこのブラウザの中にだけ保存され、「覚えたファイルを消す」で消せます。':
+      'No. Loading and separation all happen inside your browser; nothing is sent anywhere. The network is used only to download the models and the runtime (ONNX Runtime) the first time. Opened files are saved only inside this browser for next time; "Forget saved files" removes them.',
+    'どんなファイルが使えますか？': 'Which files can I use?',
+    'MP3 のほか、ブラウザが再生できる形式（WAV、M4A、OGG、FLAC など）が使えます。': 'MP3, and any format your browser can play (WAV, M4A, OGG, FLAC and so on).',
+    '原曲': 'Original',
+    'ボーカル': 'Vocals',
+    'ドラム': 'Drums',
+    'ベース': 'Bass',
+    'ギター': 'Guitar',
+    'ピアノ': 'Piano',
+    'その他': 'Other',
+    '伴奏': 'Instrumental',
+    'WAV で保存': 'Save as WAV',
+    '分離済み（{backend}、{sec} 秒）': 'Separated ({backend}, {sec} s)',
+    '準備中…': 'Getting ready…',
+    'モデルをダウンロード中 {a} / {b} MB': 'Downloading the model {a} / {b} MB',
+    'モデルを準備中…': 'Loading the model…',
+    '分離中 {pct}%（{backend}）': 'Separating {pct}% ({backend})',
+    '分離できませんでした：{msg}': 'Could not separate: {msg}',
+    'ほかの曲の分離（{pct}%）が終わったら、この曲を分離します': 'This song is next, once another song finishes separating ({pct}%)',
+    'まだ分離していません（原曲を再生します）': 'Not separated yet (the original plays)',
+    '読み込み中…': 'Loading…',
+    'この形式は再生できません': 'this format cannot be played',
+    'HTDemucs（4 パート）': 'HTDemucs (4 parts)',
+    'MDX-Net Kim Vocal 2（2 パート）': 'MDX-Net Kim Vocal 2 (2 parts)',
+    'MDX-Net Voc FT（2 パート）': 'MDX-Net Voc FT (2 parts)',
+    'MDX-Net Inst HQ 4（2 パート）': 'MDX-Net Inst HQ 4 (2 parts)',
+    'ボーカル・ドラム・ベース・その他': 'vocals, drums, bass, other',
+    'ボーカルと伴奏': 'vocals and instrumental',
+    '伴奏を重視': 'best for the instrumental',
+    'MP3 の曲も分けられますか？': 'Can it split MP3 songs too?',
+    '右上の「音源分離（β）」から、MP3 などの曲を AI でボーカル・ドラムなどに分けて再生するページを開けます。': 'Yes: "Stem separation (beta)" at the top right opens a page that splits songs such as MP3s into vocals, drums and so on with AI.',
+
     // roll.js
     '打楽器': 'Drums',
     'ノイズ': 'noise',
@@ -202,6 +259,9 @@
     document.querySelectorAll('[data-i18n-title]').forEach((el) => {
       if (!el.dataset.i18nTitle) el.dataset.i18nTitle = el.title;
       el.title = t(el.dataset.i18nTitle);
+    });
+    document.querySelectorAll('a[data-page]').forEach((a) => {
+      a.href = a.dataset.page + (lang === 'en' ? '?lang=en' : '');
     });
     document.querySelectorAll('[data-lang]').forEach((b) => {
       const on = b.dataset.lang === lang;

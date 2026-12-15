@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-MVDMVGFL79"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-MVDMVGFL79');
+  </script>
+  <title>Stem Player</title>
+  <meta name="description" content="MP3 などの曲をブラウザの中で AI 音源分離（Demucs / MDX-Net）し、ボーカル・ドラム・ベースなどのパートごとに ON/OFF・ソロ・音量調整して再生できる Web プレイヤー（試験版）。ファイルは外部に送りません。">
+  <link rel="canonical" href="https://apoplexy-yyyy.github.io/spcWebPlayer/mp3.html">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Stem Player">
+  <meta property="og:description" content="MP3 をブラウザの中で AI 音源分離して、パートごとに ON/OFF して再生できる Web プレイヤー（試験版）">
+  <meta property="og:url" content="https://apoplexy-yyyy.github.io/spcWebPlayer/mp3.html">
+  <meta property="og:image" content="https://apoplexy-yyyy.github.io/spcWebPlayer/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://apoplexy-yyyy.github.io/spcWebPlayer/og.png">
+  <link rel="stylesheet" href="css/style.css?v=1.25.0">
+</head>
+<body class="mp3Page">
+  <header>
+    <div class="headRow">
+      <h1>Stem Player <span class="beta">β</span> <span class="version">v1.25.0</span></h1>
+      <p class="sub" data-i18n>MP3 をブラウザの中で AI 音源分離して、パートごとに ON/OFF して再生（試験版）</p>
+      <div class="headTools">
+        <a class="btn small ghost" href="index.html" data-page="index.html" data-i18n>SPC 版へ</a>
+        <a class="btn small ghost" href="psf.html" data-page="psf.html" data-i18n>PSF 版（β）</a>
+        <div class="seg langSeg" role="group" aria-label="Language">
+          <button class="segBtn" type="button" data-lang="ja">ja</button>
+          <button class="segBtn" type="button" data-lang="en">en</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="player">
+      <div class="side">
+        <div class="info">
+          <div id="title" class="title" data-i18n>ファイル未選択</div>
+          <div id="meta" class="meta"></div>
+        </div>
+
+        <div class="transport">
+          <button id="prev" class="icon" title="前の曲" data-i18n-title disabled>⏮</button>
+          <button id="play" class="icon big" title="再生/一時停止 (Space)" data-i18n-title disabled>▶</button>
+          <button id="stop" class="icon" title="最初から" data-i18n-title disabled>⏹</button>
+          <button id="next" class="icon" title="次の曲" data-i18n-title disabled>⏭</button>
+          <div class="time"><span id="elapsed">0:00</span> / <span id="length">--:--</span></div>
+          <label class="opt vol"><span data-i18n>音量</span> <input id="volume" type="range" min="0" max="100" value="80"></label>
+        </div>
+
+        <div class="transport2">
+          <label class="opt"><span data-i18n>分離モデル</span>
+            <select id="model"></select>
+          </label>
+          <label class="opt"><span data-i18n>曲の終わり</span>
+            <select id="repeatMode">
+              <option value="all" selected data-i18n>次の曲へ（最後の次は最初）</option>
+              <option value="one" data-i18n>同じ曲をくり返す</option>
+              <option value="none" data-i18n>次の曲へ（最後の曲で停止）</option>
+            </select>
+          </label>
+          <div id="sepBox" class="sepBox" hidden>
+            <div class="sepBar"><i id="sepFill"></i></div>
+            <div id="sepStatus" class="sepStatus"></div>
+            <button id="sepCancel" class="btn small ghost" type="button" data-i18n hidden>分離を中止</button>
+            <button id="sepRetry" class="btn small" type="button" data-i18n hidden>このモデルで分離する</button>
+          </div>
+        </div>
+
+        <div id="drop" class="drop">
+          <p data-i18n>MP3 などの音声ファイルをここにドロップ</p>
+          <label class="btn">
+            <span data-i18n>ファイルを選択</span>
+            <input id="file" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.oga,.opus,.flac" multiple hidden>
+          </label>
+          <button id="forget" class="btn small ghost forget" type="button" title="ドロップしたファイルはこのブラウザの中だけに保存され、次に開いたときプレイリストに戻ります" data-i18n-title hidden></button>
+        </div>
+      </div>
+
+      <div class="mainCol">
+        <div class="seek">
+          <div class="seekTrack">
+            <input id="seek" type="range" min="0" max="1" step="0.01" value="0" disabled>
+          </div>
+        </div>
+
+        <div class="ch-head">
+          <h2 data-i18n>パート</h2>
+          <div class="ch-actions">
+            <button id="allOn" class="btn small" data-i18n>全て ON</button>
+            <button id="allOff" class="btn small ghost" data-i18n>全て OFF</button>
+            <button id="quietOff" class="btn small ghost toggleBtn" type="button" aria-pressed="false" title="OFF のパートを消さずに、10% の音量で鳴らします" data-i18n-title data-i18n>OFF を小さく鳴らす</button>
+          </div>
+        </div>
+        <div id="stems" class="channels stems"></div>
+
+        <div class="viz">
+          <div class="viz-body wave-body">
+            <div class="vizMain">
+              <canvas id="wave" class="waveCanvas"></canvas>
+            </div>
+          </div>
+        </div>
+        <p class="hint" data-i18n>電源マークで ON/OFF ・ S でソロ ・ バーの白い線を上下に動かして音量（0〜400%、ダブルクリックで 100%）・ ⤓ でそのパートを WAV で保存 ・ 波形をクリックでシーク ・ Space で再生/一時停止、← → で 5 秒シーク</p>
+      </div>
+    </section>
+
+    <section id="playlistBox" class="playlist" hidden>
+      <h2 data-i18n>プレイリスト</h2>
+      <ol id="playlist"></ol>
+    </section>
+
+    <p id="error" class="error" hidden></p>
+
+    <section class="about">
+      <h2 data-i18n>Stem Player について</h2>
+      <p data-i18n>MP3 などの曲を、AI の音源分離モデルでボーカル・ドラム・ベースなどのパートに分けて、パートごとに ON/OFF して聴ける Web プレイヤーです（試験版）。分離の計算はすべてこのブラウザの中（WebGPU、なければ CPU）で行い、曲のファイルは外部に送りません。</p>
+      <h3 data-i18n>使い方</h3>
+      <ol>
+        <li data-i18n>曲のファイルをこのページにドロップします。すぐに原曲のまま再生できます。</li>
+        <li data-i18n>選んだモデルで分離が始まります。初めて使うモデルは最初にダウンロードします（60〜90 MB。次からはブラウザに保存したものを使います）。</li>
+        <li data-i18n>分離が終わるとパートのカードが出ます。クリックで ON/OFF、S でそのパートだけを鳴らします。</li>
+      </ol>
+      <h3 data-i18n>分離モデル</h3>
+      <ul id="modelCredits"></ul>
+      <h3 data-i18n>よくある質問</h3>
+      <dl>
+        <dt data-i18n>分離にはどれくらいかかりますか？</dt>
+        <dd data-i18n>パソコンと曲の長さしだいです。WebGPU が使えるブラウザ（Chrome や Edge など）なら 4 分の曲で 1〜数分ほど、CPU だけだとその何倍もかかります。分離しているあいだも原曲は再生できます。</dd>
+        <dt data-i18n>ファイルはアップロードされますか？</dt>
+        <dd data-i18n>いいえ。曲の読み込みも分離もすべてブラウザの中で行い、外部には送りません。ネットワークを使うのは、モデルと計算用のプログラム（ONNX Runtime）を最初にダウンロードするときだけです。開いたファイルは次回のためにこのブラウザの中にだけ保存され、「覚えたファイルを消す」で消せます。</dd>
+        <dt data-i18n>どんなファイルが使えますか？</dt>
+        <dd data-i18n>MP3 のほか、ブラウザが再生できる形式（WAV、M4A、OGG、FLAC など）が使えます。</dd>
+      </dl>
+    </section>
+  </main>
+
+  <footer>
+    <nav class="contacts" aria-label="連絡先">
+      <a href="mailto:apoplexy.yyyy@gmail.com"><span class="contact-icon" aria-hidden="true">✉</span>apoplexy.yyyy@gmail.com</a>
+      <a href="https://x.com/apoplexy_yyyy" target="_blank" rel="noopener noreferrer"><span class="contact-icon" aria-hidden="true">𝕏</span>@apoplexy_yyyy</a>
+      <a id="feedbackLink" href="https://docs.google.com/forms/d/e/1FAIpQLSc7MyyJaD1YJLHzS2oYbVgQaono_sFIBUAHIID68HomW41pHQ/viewform" target="_blank" rel="noopener noreferrer"><span class="contact-icon" aria-hidden="true">？</span><span data-i18n>匿名フォーム</span></a>
+    </nav>
+  </footer>
+
+  <script src="js/i18n.js?v=1.25.0"></script>
+  <script src="js/file-store.js?v=1.25.0"></script>
+  <script src="js/mp3/sep-models.js?v=1.25.0"></script>
+  <script src="js/mp3/mp3-app.js?v=1.25.0"></script>
+  <script async src="https://adm.shinobi.jp/st/auto.js" data-admax-id="7a2e1a48a297d8ec0efe18382ec22882"></script>
+</body>
+</html>
