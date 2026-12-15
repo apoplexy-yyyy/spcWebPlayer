@@ -1,9 +1,10 @@
 // Remembers dropped files in this browser (IndexedDB), so the playlist comes back on the next visit.
 // Nothing leaves the browser. Each page keeps its own list ('spc' / 'psf' / 'mp3'); a file with the same name replaces the old one.
+// 'mp3stems' keeps separation results of the Stem Player (one record per song and model, keyed by `name`).
 (function () {
   'use strict';
 
-  const DB = 'spcWebPlayer', VERSION = 2, STORES = ['spc', 'psf', 'mp3'];
+  const DB = 'spcWebPlayer', VERSION = 3, STORES = ['spc', 'psf', 'mp3', 'mp3stems'];
   let dbPromise = null;
 
   function open() {
@@ -49,9 +50,19 @@
       .catch(() => []);
   }
 
+  // One record by its name (undefined if none)
+  function get(store, name) {
+    return run(store, 'readonly', (os) => os.get(name)).catch(() => undefined);
+  }
+
+  // Stores one record ({ name, ... }); resolves true when it was saved
+  function putRecord(store, rec) {
+    return run(store, 'readwrite', (os) => { os.put(rec); }).then(() => true, () => false);
+  }
+
   function clear(store) {
     return run(store, 'readwrite', (os) => { os.clear(); }).catch(() => {});
   }
 
-  window.FileStore = { put, getAll, clear };
+  window.FileStore = { put, getAll, clear, get, putRecord };
 })();

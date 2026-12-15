@@ -12,6 +12,8 @@
     '覚えたファイルを消す（{n} 曲）': 'Forget saved files ({n} songs)',
     'ドロップしたファイルはこのブラウザの中だけに保存され、次に開いたときプレイリストに戻ります': 'Dropped files are saved only inside this browser and come back to the playlist next time',
     'このブラウザに覚えたファイルを消しますか？（いまのプレイリストはこのまま残ります）': 'Forget the files saved in this browser? (The current playlist stays as it is.)',
+    'このブラウザに覚えたファイルと分離結果を消しますか？（いまのプレイリストはこのまま残ります）': 'Forget the files and separation results saved in this browser? (The current playlist stays as it is.)',
+    'ドロップしたファイルと分離結果はこのブラウザの中だけに保存され、次に開いたときプレイリストに戻ります': 'Dropped files and separation results are saved only inside this browser and come back next time',
     'SPC の入手先：': 'Get SPC files:',
     'トップ': 'Home',
     '共有': 'Share',
@@ -194,8 +196,8 @@
     '分離にはどれくらいかかりますか？': 'How long does separation take?',
     'パソコンと曲の長さしだいです。WebGPU が使えるブラウザ（Chrome や Edge など）なら 4 分の曲で 1〜数分ほど、CPU だけだとその何倍もかかります。分離しているあいだも原曲は再生できます。':
       'It depends on your computer and the song length. In a browser with WebGPU (such as Chrome or Edge) a 4-minute song takes about one to a few minutes; on the CPU alone it takes several times longer. You can play the original while it works.',
-    'いいえ。曲の読み込みも分離もすべてブラウザの中で行い、外部には送りません。ネットワークを使うのは、モデルと計算用のプログラム（ONNX Runtime）を最初にダウンロードするときだけです。開いたファイルは次回のためにこのブラウザの中にだけ保存され、「覚えたファイルを消す」で消せます。':
-      'No. Loading and separation all happen inside your browser; nothing is sent anywhere. The network is used only to download the models and the runtime (ONNX Runtime) the first time. Opened files are saved only inside this browser for next time; "Forget saved files" removes them.',
+    'いいえ。曲の読み込みも分離もすべてブラウザの中で行い、外部には送りません。ネットワークを使うのは、モデルと計算用のプログラム（ONNX Runtime）を最初にダウンロードするときだけです。開いたファイルと分離結果は次回のためにこのブラウザの中にだけ保存され、「覚えたファイルを消す」で消せます。':
+      'No. Loading and separation all happen inside your browser; nothing is sent anywhere. The network is used only to download the models and the runtime (ONNX Runtime) the first time. Opened files and separation results are saved only inside this browser for next time; "Forget saved files" removes them.',
     'どんなファイルが使えますか？': 'Which files can I use?',
     'MP3 のほか、ブラウザが再生できる形式（WAV、M4A、OGG、FLAC など）が使えます。': 'MP3, and any format your browser can play (WAV, M4A, OGG, FLAC and so on).',
     '原曲': 'Original',
@@ -208,6 +210,7 @@
     '伴奏': 'Instrumental',
     'WAV で保存': 'Save as WAV',
     '分離済み（{backend}、{sec} 秒）': 'Separated ({backend}, {sec} s)',
+    '分離済み（ブラウザに保存した結果）': 'Separated (result saved in this browser)',
     '準備中…': 'Getting ready…',
     'モデルをダウンロード中 {a} / {b} MB': 'Downloading the model {a} / {b} MB',
     'モデルを準備中…': 'Loading the model…',

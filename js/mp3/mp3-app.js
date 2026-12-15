@@ -327,11 +327,66 @@
     return worker;
   }
 
-  // Start separating `item` with the chosen model unless it is cached or already running
+  // ---- separation results kept in this browser (IndexedDB 'mp3stems'), so a song is not separated twice ----
+  // A record: { name: `${file}|${bytes}|${model}`, stems: [{ key, left: Int16Array, right: Int16Array }], length, backend, gpuNote, sec }
+  const STEM_STORE = 'mp3stems';
+  const savedKey = (item, mid) => `${item.name}|${item.buffer.byteLength}|${mid}`;
+
+  function toInt16(f) {
+    const out = new Int16Array(f.length);
+    for (let i = 0; i < f.length; i++) { const v = f[i] < -1 ? -1 : f[i] > 1 ? 1 : f[i]; out[i] = v < 0 ? v * 32768 : v * 32767; }
+    return out;
+  }
+  function fromInt16(a) {
+    const out = new Float32Array(a.length);
+    for (let i = 0; i < a.length; i++) out[i] = a[i] < 0 ? a[i] / 32768 : a[i] / 32767;
+    return out;
+  }
+
+  function saveStems(item, mid, val) {
+    const rec = {
+      name: savedKey(item, mid), length: val.stems[0] ? val.stems[0].buffer.length : 0,
+      backend: val.backend, gpuNote: val.gpuNote, sec: val.sec, added: Date.now(),
+      stems: val.stems.map((s) => ({ key: s.key, left: toInt16(s.buffer.getChannelData(0)), right: toInt16(s.buffer.getChannelData(1)) })),
+    };
+    FileStore.putRecord(STEM_STORE, rec);
+  }
+
+  // Looks for a saved result of `item` with model `mid`; puts it in the cache. Resolves true if found.
+  function loadSavedStems(item, mid) {
+    if (!item.noSaved) item.noSaved = new Set();
+    if (item.noSaved.has(mid)) return Promise.resolve(false);
+    if (!item.loadingSaved) item.loadingSaved = {};
+    if (!item.loadingSaved[mid]) {
+      item.loadingSaved[mid] = FileStore.get(STEM_STORE, savedKey(item, mid)).then((rec) => {
+        delete item.loadingSaved[mid];
+        if (!rec || !rec.stems || !rec.stems.length) { item.noSaved.add(mid); return false; }
+        const stems = rec.stems.map((s) => {
+          const buffer = new AudioBuffer({ numberOfChannels: 2, length: s.left.length, sampleRate: SR });
+          buffer.copyToChannel(fromInt16(s.left), 0);
+          buffer.copyToChannel(fromInt16(s.right), 1);
+          return { key: s.key, buffer };
+        });
+        putCache(cacheKey(item, mid), { stems, backend: rec.backend, gpuNote: rec.gpuNote, sec: rec.sec, saved: true });
+        return true;
+      }, () => { delete item.loadingSaved[mid]; return false; });
+    }
+    return item.loadingSaved[mid];
+  }
+
+  // Start separating `item` with the chosen model unless it is cached, saved or already running
   function maybeSeparate(item, background, force) {
     if (!item || !item.audio) return;
     const mid = modelId();
     if (cache.has(cacheKey(item, mid))) return;
+    if (!(item.noSaved && item.noSaved.has(mid))) {
+      // look in the browser first; separate only if nothing is saved
+      loadSavedStems(item, mid).then((found) => {
+        if (found) { savedArrived(item, mid); return; }
+        maybeSeparate(item, background, force);
+      });
+      return;
+    }
     if (!force && item.sepSkip === mid) return; // the user stopped it
     if (job && job.item === item && job.modelId === mid) { if (!background) job.background = false; updateSepUI(); return; }
     if (job) {
@@ -356,6 +411,13 @@
     if (!s || job.modelId !== modelId()) return false;
     if (s.phase === 'download' || s.phase === 'init') return true;
     return s.phase === 'run' && s.count > 0 && s.done / s.count >= 0.5;
+  }
+
+  // A saved result came in: play it if it is for the song and model on screen, then let the worker go on
+  function savedArrived(item, mid) {
+    if (item === current() && mid === modelId()) showCurrentTracks();
+    updateSepUI();
+    if (!job) kick();
   }
 
   function cancelJob() {
@@ -397,7 +459,9 @@
         buffer.copyToChannel(s.right, 1);
         return { key: k, buffer };
       });
-      putCache(cacheKey(j.item, m.modelId), { stems, backend: m.backend, gpuNote: m.gpuNote, sec: m.sec });
+      const val = { stems, backend: m.backend, gpuNote: m.gpuNote, sec: m.sec };
+      putCache(cacheKey(j.item, m.modelId), val);
+      saveStems(j.item, m.modelId, val);
       if (j.item === current() && m.modelId === modelId()) setTracks(stems, true);
       updateSepUI();
       kick();
@@ -449,7 +513,8 @@
     let text = '', pct = 0, cancel = false, retry = false;
     if (hit) {
       pct = 100;
-      text = t('分離済み（{backend}、{sec} 秒）', { backend: backendName(hit.backend, hit.gpuNote), sec: Math.round(hit.sec) });
+      text = hit.saved ? t('分離済み（ブラウザに保存した結果）')
+        : t('分離済み（{backend}、{sec} 秒）', { backend: backendName(hit.backend, hit.gpuNote), sec: Math.round(hit.sec) });
     } else if (job && job.item === it && job.modelId === mid) {
       cancel = true;
       const s = lastStatus;
@@ -558,7 +623,7 @@
     showCurrentTracks();
     updateTransport();
     if (autoSep) maybeSeparate(item);
-    else if (job && job.item !== item && !job.background) { /* leave it */ }
+    else loadSavedStems(item, modelId()).then((found) => { if (found && seq === selectSeq) { showCurrentTracks(); updateSepUI(); } });
     updateSepUI();
     if (autoplay) play();
   }
@@ -847,7 +912,8 @@
     document.addEventListener('drop', (e) => { if (e.dataTransfer && e.dataTransfer.files.length) addFiles(e.dataTransfer.files); });
     $('file').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
     $('forget').addEventListener('click', () => {
-      if (!confirm(t('このブラウザに覚えたファイルを消しますか？（いまのプレイリストはこのまま残ります）'))) return;
+      if (!confirm(t('このブラウザに覚えたファイルと分離結果を消しますか？（いまのプレイリストはこのまま残ります）'))) return;
+      FileStore.clear(STEM_STORE).then(() => state.playlist.forEach((it) => { it.noSaved = null; }));
       FileStore.clear('mp3').then(() => showSaved(0));
     });
 

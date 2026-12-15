@@ -21,12 +21,12 @@
   <meta property="og:image" content="https://apoplexy-yyyy.github.io/spcWebPlayer/og.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://apoplexy-yyyy.github.io/spcWebPlayer/og.png">
-  <link rel="stylesheet" href="css/style.css?v=1.25.2">
+  <link rel="stylesheet" href="css/style.css?v=1.26.0">
 </head>
 <body class="mp3Page">
   <header>
     <div class="headRow">
-      <h1>Stem Player <span class="beta">β</span> <span class="version">v1.25.2</span></h1>
+      <h1>Stem Player <span class="beta">β</span> <span class="version">v1.26.0</span></h1>
       <p class="sub" data-i18n>MP3 をブラウザの中で AI 音源分離して、パートごとに ON/OFF して再生（試験版）</p>
       <div class="headTools">
         <a class="btn small ghost" href="index.html" data-page="index.html" data-i18n>SPC 版へ</a>
@@ -81,7 +81,7 @@
             <span data-i18n>ファイルを選択</span>
             <input id="file" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.oga,.opus,.flac" multiple hidden>
           </label>
-          <button id="forget" class="btn small ghost forget" type="button" title="ドロップしたファイルはこのブラウザの中だけに保存され、次に開いたときプレイリストに戻ります" data-i18n-title hidden></button>
+          <button id="forget" class="btn small ghost forget" type="button" title="ドロップしたファイルと分離結果はこのブラウザの中だけに保存され、次に開いたときプレイリストに戻ります" data-i18n-title hidden></button>
         </div>
       </div>
 
@@ -136,7 +136,7 @@
         <dt data-i18n>分離にはどれくらいかかりますか？</dt>
         <dd data-i18n>パソコンと曲の長さしだいです。WebGPU が使えるブラウザ（Chrome や Edge など）なら 4 分の曲で 1〜数分ほど、CPU だけだとその何倍もかかります。分離しているあいだも原曲は再生できます。</dd>
         <dt data-i18n>ファイルはアップロードされますか？</dt>
-        <dd data-i18n>いいえ。曲の読み込みも分離もすべてブラウザの中で行い、外部には送りません。ネットワークを使うのは、モデルと計算用のプログラム（ONNX Runtime）を最初にダウンロードするときだけです。開いたファイルは次回のためにこのブラウザの中にだけ保存され、「覚えたファイルを消す」で消せます。</dd>
+        <dd data-i18n>いいえ。曲の読み込みも分離もすべてブラウザの中で行い、外部には送りません。ネットワークを使うのは、モデルと計算用のプログラム（ONNX Runtime）を最初にダウンロードするときだけです。開いたファイルと分離結果は次回のためにこのブラウザの中にだけ保存され、「覚えたファイルを消す」で消せます。</dd>
         <dt data-i18n>どんなファイルが使えますか？</dt>
         <dd data-i18n>MP3 のほか、ブラウザが再生できる形式（WAV、M4A、OGG、FLAC など）が使えます。</dd>
       </dl>
@@ -151,10 +151,10 @@
     </nav>
   </footer>
 
-  <script src="js/i18n.js?v=1.25.2"></script>
-  <script src="js/file-store.js?v=1.25.2"></script>
-  <script src="js/mp3/sep-models.js?v=1.25.2"></script>
-  <script src="js/mp3/mp3-app.js?v=1.25.2"></script>
+  <script src="js/i18n.js?v=1.26.0"></script>
+  <script src="js/file-store.js?v=1.26.0"></script>
+  <script src="js/mp3/sep-models.js?v=1.26.0"></script>
+  <script src="js/mp3/mp3-app.js?v=1.26.0"></script>
   <script async src="https://adm.shinobi.jp/st/auto.js" data-admax-id="7a2e1a48a297d8ec0efe18382ec22882"></script>
 </body>
 </html>
