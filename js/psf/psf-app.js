@@ -392,7 +392,7 @@
     if (!cycleActive()) { el.textContent = ''; return; }
     const r = state.analysis && state.analysis.result;
     const noLoop = $('repeatMode').value === 'game' && r && r.type !== 'loop';
-    if (noLoop) { el.textContent = t('ループが検出できないため切り替えられません'); return; }
+    if (noLoop && state.playlist.length > 1) { el.textContent = t('ループがないため、曲の終わりで次の曲へ進みます'); return; }
     let progress;
     if (cycle.randomSubsets) progress = t('ランダムな組み合わせ・{n} 回目', { n: cycle.idx + 1 });
     else if ($('cycleMode').value === 'random') progress = t('ランダム・一巡まであと {n}', { n: cycle.bag.length });
@@ -463,8 +463,8 @@
     }
 
     // fade-out and end of song (when not looping like the game)
-    const ending = songEnding();
-    if ($('repeatMode').value !== 'game' && ending) {
+    const ending = activeEnding();
+    if (ending) {
       const endSec = emu.samplesPlayed / SAMPLE_RATE;
       const { len, fade } = ending;
       if (startSec >= len + fade) {
@@ -491,6 +491,16 @@
     if (r && r.type === 'loop') return { len: r.loopEnd / SAMPLE_RATE, fade: 5 };
     if (r && r.type === 'end') return { len: r.end / SAMPLE_RATE + 1, fade: 0 };
     return null;
+  }
+
+  // Where playback stops: always when not looping like the game; in game mode only for a song with no loop
+  // (then the playlist moves on). A song that never repeated stops where the scan gave up, unless it has a length tag.
+  function activeEnding() {
+    if ($('repeatMode').value !== 'game') return songEnding();
+    const r = state.analysis && state.analysis.result;
+    if (!r || r.type === 'loop') return null;
+    if (r.type === 'none' && !(state.emu.info.lengthSec > 0)) return { len: r.scanned / SAMPLE_RATE, fade: 5 };
+    return songEnding();
   }
 
   function loopInfo() {
@@ -622,7 +632,10 @@
   }
 
   function onSongEnd() {
-    if ($('repeatMode').value === 'restart') {
+    const mode = $('repeatMode').value;
+    // game mode ends only a song with no loop: go to the next song (wrapping round); a lone song starts over
+    if (mode === 'game' && state.playlist.length > 1) { selectTrack((state.index + 1) % state.playlist.length, true); return; }
+    if (mode === 'restart' || mode === 'game') {
       state.emu.restart();
       resetPosition();
       if (cycleActive() && cycleFinished()) { selectTrack((state.index + 1) % state.playlist.length, true); return; }
