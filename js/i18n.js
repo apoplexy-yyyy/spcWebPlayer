@@ -71,9 +71,9 @@
     'ファイルはアップロードされますか？': 'Are my files uploaded?',
     'いいえ。読み込みも演奏の計算もすべてブラウザの中で行い、外部には送りません。開いたファイルは次回のためにこのブラウザの中にだけ保存され、「覚えたファイルを消す」で消せます。': 'No. Loading and playback all happen inside your browser; nothing is sent anywhere. Opened files are saved only inside this browser for next time; "Forget saved files" removes them.',
     'PlayStation の曲も再生できますか？': 'Can it play PlayStation music?',
-    '右上の「PSF 版（β）」から、PlayStation の PSF ファイル用のページを開けます。': 'Yes: "PSF version (beta)" at the top right opens the page for PlayStation PSF files.',
+    '右上の「PSF 版」から、PlayStation の PSF ファイル用のページを開けます。': 'Yes: "PSF version" at the top right opens the page for PlayStation PSF files.',
     'PSF Channel Player について': 'About PSF Channel Player',
-    'PlayStation の音楽ファイル「PSF」をブラウザだけで再生し、24 の音源チャンネルを 1 つずつ ON/OFF して聴ける Web プレイヤーです（試験版）。PlayStation の CPU と音源（SPU）を JavaScript でエミュレートしています。ファイルはサーバーに送られず、ブラウザの中だけで処理されます。': 'A web player (beta) that plays PlayStation music files ("PSF") right in the browser and lets you switch each of the 24 sound channels ON or OFF. It emulates the PlayStation CPU and sound chip (SPU) in JavaScript. Files are processed only inside your browser and never sent to a server.',
+    'PlayStation の音楽ファイル「PSF」をブラウザだけで再生し、24 の音源チャンネルを 1 つずつ ON/OFF して聴ける Web プレイヤーです。PlayStation の CPU と音源（SPU）を JavaScript でエミュレートしています。ファイルはサーバーに送られず、ブラウザの中だけで処理されます。': 'A web player that plays PlayStation music files ("PSF") right in the browser and lets you switch each of the 24 sound channels ON or OFF. It emulates the PlayStation CPU and sound chip (SPU) in JavaScript. Files are processed only inside your browser and never sent to a server.',
     '.psf / .minipsf ファイルを、参照している .psflib と一緒にこのページにドロップします（足りないファイルがあれば名前を表示します）。': 'Drop .psf / .minipsf files onto this page together with the .psflib they refer to (missing files are named).',
     'ピアノロールの「音色ごと」「楽器ごと」を選ぶと、楽器単位で ON/OFF できます。': 'Choose "By sample" or "By instrument" on the piano roll to switch instruments ON/OFF instead.',
     '24 チャンネルの ON/OFF・ソロ・音量、一度も鳴らないチャンネルのグレー表示': 'ON/OFF, solo and volume for 24 channels; channels that never sound are grayed out',
@@ -84,7 +84,7 @@
     '.psflib とは？': 'What is a .psflib?',
     '同じゲームの曲どうしで共通する演奏プログラムや音色をまとめたファイルです。.minipsf はこれを参照するので、同じフォルダの .psflib も一緒に読み込んでください。': 'A file with the sound driver and samples shared by the songs of a game. .minipsf files refer to it, so load the .psflib from the same folder as well.',
     '鳴らない曲があります': 'Some songs do not play',
-    '試験版のため、ゲームによっては必要な機能が足りず鳴らないことがあります。曲名を匿名フォームなどで教えてもらえると助かります。': 'This is a beta, so some games need features that are still missing. Letting us know the song through the anonymous form helps.',
+    'ゲームによっては必要な機能が足りず鳴らないことがあります。曲名を匿名フォームなどで教えてもらえると助かります。': 'Some games need features that are still missing. Letting us know the song through the anonymous form helps.',
     '音色': 'Samples',
     '楽器ごと': 'By instrument',
     'まとめる…': 'Merge…',
@@ -144,8 +144,8 @@
 
     // psf.html
     'SPC 版へ': 'SPC version',
-    'PSF 版（β）': 'PSF version (beta)',
-    'PlayStation の PSF ファイルをチャンネル別に ON/OFF して再生（試験版）': 'Play PlayStation PSF files with each channel switched ON/OFF (beta)',
+    'PSF 版': 'PSF version',
+    'PlayStation の PSF ファイルをチャンネル別に ON/OFF して再生': 'Play PlayStation PSF files with each channel switched ON/OFF',
     'PSF ファイルを .psflib と一緒にここにドロップ': 'Drop PSF files here together with their .psflib',
     'PSF の入手先：': 'Get PSF files:',
     '電源マークで ON/OFF ・ S でソロ ・ バーの白い線を上下に動かして音量（0〜400%、ダブルクリックで 100%）・ Space で再生/一時停止、← → で 5 秒シーク':
