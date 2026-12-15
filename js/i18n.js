@@ -159,7 +159,6 @@
     // app.js
     'ソロ': 'Solo',
     '音量（ダブルクリックで 100% に戻す）': 'Volume (double-click to reset to 100%)',
-    'ループがないため、曲の終わりで次の曲へ進みます': 'This song has no loop, so the next song starts when it ends',
     'ランダム・一巡まであと {n}': 'random, {n} left in this round',
     '1 周目は全チャネル、次のループから切り替えます': 'All channels on the first pass; switching starts at the next loop',
     '曲を解析中… {t} まで計算済み': 'Analyzing… computed up to {t}',

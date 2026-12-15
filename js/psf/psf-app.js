@@ -390,9 +390,6 @@
   function updateCycleStatus() {
     const el = $('cycleStatus');
     if (!cycleActive()) { el.textContent = ''; return; }
-    const r = state.analysis && state.analysis.result;
-    const noLoop = $('repeatMode').value === 'game' && r && r.type !== 'loop';
-    if (noLoop && state.playlist.length > 1) { el.textContent = t('ループがないため、曲の終わりで次の曲へ進みます'); return; }
     let progress;
     if (cycle.randomSubsets) progress = t('ランダムな組み合わせ・{n} 回目', { n: cycle.idx + 1 });
     else if ($('cycleMode').value === 'random') progress = t('ランダム・一巡まであと {n}', { n: cycle.bag.length });
@@ -633,8 +630,9 @@
 
   function onSongEnd() {
     const mode = $('repeatMode').value;
-    // game mode ends only a song with no loop: go to the next song (wrapping round); a lone song starts over
-    if (mode === 'game' && state.playlist.length > 1) { selectTrack((state.index + 1) % state.playlist.length, true); return; }
+    // game mode ends only a song with no loop: it starts over with the next pattern (the playlist moves on once
+    // every pattern has played); without pattern cycling the next song plays (wrapping round)
+    if (mode === 'game' && !cycleActive() && state.playlist.length > 1) { selectTrack((state.index + 1) % state.playlist.length, true); return; }
     if (mode === 'restart' || mode === 'game') {
       state.emu.restart();
       resetPosition();
