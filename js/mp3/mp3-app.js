@@ -308,6 +308,14 @@
   function modelId() { return $('model').value; }
   const cacheKey = (item, mid) => `${item.id}|${mid}`;
 
+  // Does the page itself get a GPU? (tells "the browser gives no GPU" apart from "only the worker gets none")
+  let pageAdapter = null;
+  if (navigator.gpu && !CPU_ONLY) {
+    navigator.gpu.requestAdapter({ powerPreference: 'high-performance' })
+      .then((a) => a || navigator.gpu.requestAdapter())
+      .then((a) => { pageAdapter = !!a; }, () => { pageAdapter = false; });
+  }
+
   function getWorker() {
     if (!worker) {
       worker = new Worker('js/mp3/sep-worker.js' + VQ, { type: 'module' });
@@ -339,7 +347,7 @@
     const right = a.numberOfChannels > 1 ? new Float32Array(a.getChannelData(1)) : new Float32Array(left);
     job = { id: ++jobSeq, item, modelId: mid, background: !!background };
     lastStatus = null;
-    getWorker().postMessage({ type: 'separate', job: job.id, modelId: mid, left, right, cpuOnly: CPU_ONLY, pageGpu: !!navigator.gpu }, [left.buffer, right.buffer]);
+    getWorker().postMessage({ type: 'separate', job: job.id, modelId: mid, left, right, cpuOnly: CPU_ONLY, pageGpu: !!navigator.gpu, pageAdapter }, [left.buffer, right.buffer]);
     updateSepUI();
   }
 
@@ -484,6 +492,7 @@
     if (note === 'no-webgpu') why = t('このブラウザは WebGPU に未対応');
     else if (note === 'no-webgpu-worker') why = t('このブラウザは裏の計算（Worker）で WebGPU を使えません');
     else if (note === 'no-adapter') why = t('WebGPU で使える GPU が見つかりません');
+    else if (note === 'no-adapter-worker') why = t('裏の計算（Worker）にだけ GPU が渡されません。ブラウザを完全に再起動してみてください');
     else if (note === 'cpu-param') why = '?cpu';
     else why = t('WebGPU でエラー：{msg}', { msg: note.replace(/^error: /, '').slice(0, 120) });
     return `CPU・${why}`;

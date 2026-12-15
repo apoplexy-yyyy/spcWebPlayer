@@ -216,6 +216,7 @@
     'ほかの曲の分離（{pct}%）が終わったら、この曲を分離します': 'This song is next, once another song finishes separating ({pct}%)',
     'このブラウザは WebGPU に未対応': 'this browser has no WebGPU',
     'WebGPU で使える GPU が見つかりません': 'no GPU available to WebGPU',
+    '裏の計算（Worker）にだけ GPU が渡されません。ブラウザを完全に再起動してみてください': 'the page gets a GPU but the background worker does not; try fully restarting the browser',
     'このブラウザは裏の計算（Worker）で WebGPU を使えません': 'this browser has no WebGPU in workers',
     'WebGPU でエラー：{msg}': 'WebGPU error: {msg}',
     'まだ分離していません（原曲を再生します）': 'Not separated yet (the original plays)',

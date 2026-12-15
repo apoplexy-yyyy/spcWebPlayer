@@ -1,6 +1,6 @@
 // Source separation in a worker (module). Loads ONNX Runtime Web from the CDN, downloads the chosen model once
 // (kept in Cache Storage), and splits a stereo 44.1 kHz song into stems.
-//   in : { type:'separate', job, modelId, left, right, cpuOnly }   { type:'cancel', job }
+//   in : { type:'separate', job, modelId, left, right, cpuOnly, pageGpu, pageAdapter }   { type:'cancel', job }
 //   out: { type:'status', job, phase:'download'|'init'|'run', loaded, total, done, count, backend }
 //        { type:'result', job, modelId, stems:{ name:{ left, right } }, backend, sec }   { type:'error', job, message }
 // helpers load with this worker's own ?v= so a new version never mixes with cached old files
@@ -75,7 +75,7 @@ async function modelBytes(model, job) {
   return bytes;
 }
 
-async function getSession(model, job, cpuOnly, pageGpu) {
+async function getSession(model, job, cpuOnly, pageGpu, pageAdapter) {
   const want = model.id + (cpuOnly ? ':cpu' : '');
   if (session && sessionId === want) return session;
   if (session) { try { await session.release(); } catch (e) { /* ignore */ } session = null; sessionId = ''; }
@@ -87,9 +87,12 @@ async function getSession(model, job, cpuOnly, pageGpu) {
   if (useGpu) {
     if (!(self.navigator && navigator.gpu)) { gpuNote = pageGpu ? 'no-webgpu-worker' : 'no-webgpu'; useGpu = false; }
     else {
-      let adapter = null;
-      try { adapter = await navigator.gpu.requestAdapter(); } catch (e) { /* none */ }
-      if (!adapter) { gpuNote = 'no-adapter'; useGpu = false; }
+      // the fast GPU first (a laptop's NVIDIA/AMD chip rather than the built-in Intel one), else whatever there is
+      const tryAdapter = async (o) => { try { return await navigator.gpu.requestAdapter(o); } catch (e) { return null; } };
+      const fast = await tryAdapter({ powerPreference: 'high-performance' });
+      const adapter = fast || await tryAdapter();
+      if (!adapter) { gpuNote = pageAdapter === true ? 'no-adapter-worker' : 'no-adapter'; useGpu = false; }
+      else if (ort.env.webgpu) ort.env.webgpu.powerPreference = fast ? 'high-performance' : undefined;
     }
   } else if (cpuOnly) gpuNote = 'cpu-param';
   const backends = model.backends.filter((b) => b !== 'webgpu' || useGpu);
@@ -116,7 +119,7 @@ async function separate(m) {
     checkCancel(job);
     const model = self.SEP_MODELS.find((x) => x.id === modelId);
     if (!model) throw new Error('unknown model ' + modelId);
-    await getSession(model, job, !!m.cpuOnly, !!m.pageGpu);
+    await getSession(model, job, !!m.cpuOnly, !!m.pageGpu, m.pageAdapter);
     checkCancel(job);
     const run = model.kind === 'mdx' ? runMdx : runDemucs;
     let stems;
