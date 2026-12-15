@@ -14,6 +14,7 @@ const SR = 44100;
 
 let ort = null;
 let session = null, sessionId = '', sessionBackend = '';
+let gpuNote = ''; // why WebGPU is not used (shown next to "CPU")
 let cancelled = new Set();
 let queue = Promise.resolve();
 
@@ -74,7 +75,7 @@ async function modelBytes(model, job) {
   return bytes;
 }
 
-async function getSession(model, job, cpuOnly) {
+async function getSession(model, job, cpuOnly, pageGpu) {
   const want = model.id + (cpuOnly ? ':cpu' : '');
   if (session && sessionId === want) return session;
   if (session) { try { await session.release(); } catch (e) { /* ignore */ } session = null; sessionId = ''; }
@@ -82,16 +83,27 @@ async function getSession(model, job, cpuOnly) {
   const bytes = await modelBytes(model, job);
   checkCancel(job);
   post({ type: 'status', job, phase: 'init' });
-  const backends = model.backends.filter((b) => b !== 'webgpu' || (!cpuOnly && self.navigator && navigator.gpu));
+  let useGpu = model.backends.includes('webgpu') && !cpuOnly;
+  if (useGpu) {
+    if (!(self.navigator && navigator.gpu)) { gpuNote = pageGpu ? 'no-webgpu-worker' : 'no-webgpu'; useGpu = false; }
+    else {
+      let adapter = null;
+      try { adapter = await navigator.gpu.requestAdapter(); } catch (e) { /* none */ }
+      if (!adapter) { gpuNote = 'no-adapter'; useGpu = false; }
+    }
+  } else if (cpuOnly) gpuNote = 'cpu-param';
+  const backends = model.backends.filter((b) => b !== 'webgpu' || useGpu);
   let lastErr = null;
   for (const b of backends) {
     try {
       session = await ort.InferenceSession.create(bytes, { executionProviders: [b], graphOptimizationLevel: 'all' });
       sessionId = want;
       sessionBackend = b;
+      if (b === 'webgpu') gpuNote = '';
       return session;
     } catch (e) {
       lastErr = e;
+      if (b === 'webgpu') gpuNote = 'error: ' + ((e && e.message) || e);
     }
   }
   throw lastErr || new Error('no backend');
@@ -104,7 +116,7 @@ async function separate(m) {
     checkCancel(job);
     const model = self.SEP_MODELS.find((x) => x.id === modelId);
     if (!model) throw new Error('unknown model ' + modelId);
-    await getSession(model, job, !!m.cpuOnly);
+    await getSession(model, job, !!m.cpuOnly, !!m.pageGpu);
     checkCancel(job);
     const run = model.kind === 'mdx' ? runMdx : runDemucs;
     let stems;
@@ -112,15 +124,22 @@ async function separate(m) {
       stems = await run(model, m.left, m.right, job);
     } catch (e) {
       if (e instanceof Cancelled || sessionBackend !== 'webgpu' || !model.backends.includes('wasm')) throw e;
-      // WebGPU failed while running: try again on the CPU
+      // WebGPU failed while running: finish this song on the CPU; the next song tries WebGPU again
+      gpuNote = 'error: ' + ((e && e.message) || e);
       try { await session.release(); } catch (e2) { /* ignore */ }
       session = await ort.InferenceSession.create(await modelBytes(model, job), { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
       sessionBackend = 'wasm';
-      stems = await run(model, m.left, m.right, job);
+      sessionId = '';
+      try {
+        stems = await run(model, m.left, m.right, job);
+      } finally {
+        try { await session.release(); } catch (e2) { /* ignore */ }
+        session = null;
+      }
     }
     const transfer = [];
     for (const k in stems) transfer.push(stems[k].left.buffer, stems[k].right.buffer);
-    post({ type: 'result', job, modelId, stems, backend: sessionBackend, sec: (Date.now() - t0) / 1000 }, transfer);
+    post({ type: 'result', job, modelId, stems, backend: sessionBackend, gpuNote, sec: (Date.now() - t0) / 1000 }, transfer);
   } catch (e) {
     if (e instanceof Cancelled) post({ type: 'cancelled', job });
     else post({ type: 'error', job, message: (e && e.message) || String(e) });
@@ -170,7 +189,7 @@ async function runDemucs(model, left, right, job) {
   const outL = model.order.map(() => new Float32Array(n));
   const outR = model.order.map(() => new Float32Array(n));
   const wsum = new Float32Array(n);
-  post({ type: 'status', job, phase: 'run', done: 0, count: starts.length, backend: sessionBackend });
+  post({ type: 'status', job, phase: 'run', done: 0, count: starts.length, backend: sessionBackend, gpuNote });
   for (let k = 0; k < starts.length; k++) {
     await tick();
     checkCancel(job);
@@ -201,7 +220,7 @@ async function runDemucs(model, left, right, job) {
     }
     for (let i = 0; i < len; i++) wsum[st + i] += weight[i];
     for (const name of session.outputNames) if (res[name].dispose) res[name].dispose();
-    post({ type: 'status', job, phase: 'run', done: k + 1, count: starts.length, backend: sessionBackend });
+    post({ type: 'status', job, phase: 'run', done: k + 1, count: starts.length, backend: sessionBackend, gpuNote });
   }
   const stems = {};
   model.order.forEach((name, s) => {
@@ -225,7 +244,7 @@ async function runMdx(model, left, right, job) {
   const outL = new Float32Array(n + pad), outR = new Float32Array(n + pad);
   const plane = dimF * dimT;
   const count = (n + pad) / gen;
-  post({ type: 'status', job, phase: 'run', done: 0, count, backend: sessionBackend });
+  post({ type: 'status', job, phase: 'run', done: 0, count, backend: sessionBackend, gpuNote });
   for (let k = 0, i = 0; i < n + pad; i += gen, k++) {
     await tick();
     checkCancel(job);
@@ -242,7 +261,7 @@ async function runMdx(model, left, right, job) {
       o.set(y.subarray(nfft / 2 + trim, nfft / 2 + trim + gen), i);
     });
     if (res[session.outputNames[0]].dispose) res[session.outputNames[0]].dispose();
-    post({ type: 'status', job, phase: 'run', done: k + 1, count, backend: sessionBackend });
+    post({ type: 'status', job, phase: 'run', done: k + 1, count, backend: sessionBackend, gpuNote });
   }
   const pL = new Float32Array(n), pR = new Float32Array(n), sL = new Float32Array(n), sR = new Float32Array(n);
   const comp = model.compensate;

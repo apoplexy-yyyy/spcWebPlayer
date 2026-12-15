@@ -339,7 +339,7 @@
     const right = a.numberOfChannels > 1 ? new Float32Array(a.getChannelData(1)) : new Float32Array(left);
     job = { id: ++jobSeq, item, modelId: mid, background: !!background };
     lastStatus = null;
-    getWorker().postMessage({ type: 'separate', job: job.id, modelId: mid, left, right, cpuOnly: CPU_ONLY }, [left.buffer, right.buffer]);
+    getWorker().postMessage({ type: 'separate', job: job.id, modelId: mid, left, right, cpuOnly: CPU_ONLY, pageGpu: !!navigator.gpu }, [left.buffer, right.buffer]);
     updateSepUI();
   }
 
@@ -389,7 +389,7 @@
         buffer.copyToChannel(s.right, 1);
         return { key: k, buffer };
       });
-      putCache(cacheKey(j.item, m.modelId), { stems, backend: m.backend, sec: m.sec });
+      putCache(cacheKey(j.item, m.modelId), { stems, backend: m.backend, gpuNote: m.gpuNote, sec: m.sec });
       if (j.item === current() && m.modelId === modelId()) setTracks(stems, true);
       updateSepUI();
       kick();
@@ -441,7 +441,7 @@
     let text = '', pct = 0, cancel = false, retry = false;
     if (hit) {
       pct = 100;
-      text = t('分離済み（{backend}、{sec} 秒）', { backend: backendName(hit.backend), sec: Math.round(hit.sec) });
+      text = t('分離済み（{backend}、{sec} 秒）', { backend: backendName(hit.backend, hit.gpuNote), sec: Math.round(hit.sec) });
     } else if (job && job.item === it && job.modelId === mid) {
       cancel = true;
       const s = lastStatus;
@@ -452,7 +452,7 @@
       } else if (s.phase === 'init') text = t('モデルを準備中…');
       else {
         pct = s.count ? (s.done / s.count) * 100 : 0;
-        text = t('分離中 {pct}%（{backend}）', { pct: Math.floor(pct), backend: backendName(s.backend) });
+        text = t('分離中 {pct}%（{backend}）', { pct: Math.floor(pct), backend: backendName(s.backend, s.gpuNote) });
       }
     } else if (it.sepError && it.sepError.modelId === mid) {
       text = t('分離できませんでした：{msg}', { msg: it.sepError.message });
@@ -476,7 +476,18 @@
     $('sepRetry').hidden = !retry;
   }
 
-  const backendName = (b) => (b === 'webgpu' ? 'WebGPU' : 'CPU');
+  // "CPU" comes with the reason WebGPU is not used
+  function backendName(b, note) {
+    if (b === 'webgpu') return 'WebGPU';
+    if (!note) return 'CPU';
+    let why;
+    if (note === 'no-webgpu') why = t('このブラウザは WebGPU に未対応');
+    else if (note === 'no-webgpu-worker') why = t('このブラウザは裏の計算（Worker）で WebGPU を使えません');
+    else if (note === 'no-adapter') why = t('WebGPU で使える GPU が見つかりません');
+    else if (note === 'cpu-param') why = '?cpu';
+    else why = t('WebGPU でエラー：{msg}', { msg: note.replace(/^error: /, '').slice(0, 120) });
+    return `CPU・${why}`;
+  }
 
   // Tracks for the current song: separated stems if we have them, else the original
   function showCurrentTracks() {
