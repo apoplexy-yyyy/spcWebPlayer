@@ -77,6 +77,8 @@
       this.envMode = ENV_RELEASE;
       this.konDelay = 0;
       this.level = 0; // peak output level (for UI)
+      this.swap = null; // sample borrowed from another song while this note plays (see DSP.swap)
+      this.swapSrc = -1;
     }
   }
 
@@ -96,6 +98,9 @@
       this.vizPos = 0;
       this.instGain = null; // optional Map srcn -> gain (instrument ON/OFF); overrides the channel gain
       this.onKeyOn = null; // optional callback(voice, srcn) used by the song scanner
+      // optional Map srcn -> { mem: Uint8Array(64K) of another song, start, loop, ratio, gain }:
+      // notes keyed on with that source number read the other song's sample instead (pitch x ratio, volume x gain)
+      this.swap = null;
       this.reset();
     }
 
@@ -109,6 +114,7 @@
         voices: this.voices.map((v) => ({
           hist: v.hist.slice(), block: v.block.slice(), blockPos: v.blockPos, header: v.header, brrAddr: v.brrAddr,
           p1: v.p1, p2: v.p2, interp: v.interp, env: v.env, hiddenEnv: v.hiddenEnv, envMode: v.envMode, konDelay: v.konDelay,
+          swapSrc: v.swap ? v.swapSrc : -1,
         })),
       };
     }
@@ -124,6 +130,10 @@
         v.blockPos = vs.blockPos; v.header = vs.header; v.brrAddr = vs.brrAddr; v.p1 = vs.p1; v.p2 = vs.p2;
         v.interp = vs.interp; v.env = vs.env; v.hiddenEnv = vs.hiddenEnv; v.envMode = vs.envMode; v.konDelay = vs.konDelay;
         v.level = 0;
+        const src = vs.swapSrc ?? -1;
+        v.swapSrc = src;
+        v.swap = src >= 0 && this.swap ? this.swap.get(src) || null : null;
+        if (src >= 0 && !v.swap) { v.envMode = ENV_RELEASE; v.env = 0; } // the borrowed sample is gone: silence the note
       });
     }
 
@@ -140,6 +150,7 @@
       for (const v of this.voices) {
         v.env = 0; v.hiddenEnv = 0; v.envMode = ENV_RELEASE; v.konDelay = 0;
         v.interp = 0; v.hist.fill(0); v.blockPos = 16; v.p1 = 0; v.p2 = 0; v.level = 0;
+        v.swap = null; v.swapSrc = -1;
       }
     }
 
@@ -165,12 +176,13 @@
     }
 
     dirEntry(v, offset) {
+      if (v.swap) return offset ? v.swap.loop : v.swap.start;
       const d = (this.regs[R_DIR] * 0x100 + this.regs[(v.index << 4) | 4] * 4 + offset) & 0xFFFF;
       return this.ram[d] | (this.ram[(d + 1) & 0xFFFF] << 8);
     }
 
     decodeBlock(v) {
-      const ram = this.ram;
+      const ram = v.swap ? v.swap.mem : this.ram;
       const addr = v.brrAddr;
       const header = ram[addr];
       v.header = header;
@@ -309,10 +321,14 @@
         const v = this.voices[i];
         const base = i << 4;
         let pitch = ((regs[base | 3] & 0x3F) << 8) | regs[base | 2];
+        if (v.swap && v.swap.ratio !== 1) pitch = Math.min(0x3FFF, Math.round(pitch * v.swap.ratio));
         if (i > 0 && (pmon & v.bit)) pitch += ((prevOut >> 5) * pitch) >> 10;
 
         if (v.konDelay > 0) {
           if (v.konDelay === 5) {
+            const src = regs[base | 4];
+            v.swap = this.swap ? this.swap.get(src) || null : null;
+            v.swapSrc = src;
             v.brrAddr = this.dirEntry(v, 0);
             v.hist.fill(0);
             this.decodeBlock(v);
@@ -325,6 +341,7 @@
         }
 
         let output = this.interpolate(v);
+        if (v.swap && v.swap.gain !== 1) output = clamp16(Math.round(output * v.swap.gain));
         if (non & v.bit) output = s16(this.noise * 2);
         output = ((output * v.env) >> 11) & ~1;
 

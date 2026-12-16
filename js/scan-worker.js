@@ -9,6 +9,13 @@ self.onmessage = (e) => {
     scanner = new self.SPCScan.SongScanner(e.data.buffer);
     sent = 0;
     run();
+  } else if (e.data.type === 'samples') {
+    // only which samples the song plays (first `sec` seconds), for borrowing them in another song
+    const sc = new self.SPCScan.SongScanner(e.data.buffer);
+    const end = e.data.sec * self.SPC.SAMPLE_RATE;
+    while (!sc.step(self.SPC.SAMPLE_RATE) && sc.position < end) { /* keep going */ }
+    const out = self.SPCScan.sampleSummary(sc);
+    self.postMessage({ type: 'samples', mem: out.mem, list: out.list }, [out.mem.buffer]);
   }
 };
 

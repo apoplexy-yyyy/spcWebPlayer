@@ -277,7 +277,18 @@
     }
   }
 
-  const api = { SongScanner, analyzeSample, FRAME, FRAME_BYTES, FLAG_NOISE, FLAG_KON };
+  // The samples a scanned song played, with a copy of its RAM (for borrowing them in another song)
+  function sampleSummary(scanner) {
+    const ram = scanner.emu.smp.ram, dir = scanner.emu.dsp.regs[0x5D];
+    const list = Object.values(scanner.samples).map((s) => {
+      const d = (dir * 0x100 + s.srcn * 4) & 0xFFFF;
+      const loop = ram[(d + 2) & 0xFFFF] | (ram[(d + 3) & 0xFFFF] << 8);
+      return { srcn: s.srcn, start: s.start, loop, baseHz: s.baseHz };
+    }).sort((a, b) => a.srcn - b.srcn);
+    return { mem: ram.slice(), list };
+  }
+
+  const api = { SongScanner, analyzeSample, decodeSample, sampleSummary, FRAME, FRAME_BYTES, FLAG_NOISE, FLAG_KON };
   if (isNode) module.exports = api;
   else global.SPCScan = api;
 })(typeof window !== 'undefined' ? window : globalThis);

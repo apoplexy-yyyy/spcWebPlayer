@@ -182,6 +182,268 @@
     hasManual: () => !!(state.rollData && state.rollData.manual && state.rollData.manual.length),
   };
 
+  // ---------- sample swap ("音色の差し替え"): play a sample of another SPC in place of one of this song ----------
+  // Saved per song in the browser: [{ src, from: file name, fsrc, semi, vol }]
+  const SWAP_SEC = 120; // how much of a song is played to find its samples
+  const hex2 = (n) => n.toString(16).toUpperCase().padStart(2, '0');
+  const NOTE = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  const noteName = (hz) => {
+    if (!(hz > 0)) return t('音程なし');
+    const m = Math.round(69 + 12 * Math.log2(hz / 440));
+    return NOTE[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
+  };
+  function swapStoreKey(item) { return item ? 'spcwp.swap.' + item.name : null; }
+  function loadSwaps(item) {
+    try { return JSON.parse(localStorage.getItem(swapStoreKey(item)) || '[]'); } catch (e) { return []; }
+  }
+  function saveSwaps(item, list) {
+    try {
+      if (list.length) localStorage.setItem(swapStoreKey(item), JSON.stringify(list));
+      else localStorage.removeItem(swapStoreKey(item));
+    } catch (e) { /* storage unavailable: keep for this session only */ }
+  }
+
+  // The samples a song plays, found by running it in the background (cached on the playlist item)
+  function songSamples(item) {
+    if (item.samples) return item.samples;
+    item.samples = new Promise((resolve) => {
+      const inline = () => {
+        const sc = new window.SPCScan.SongScanner(item.buffer);
+        const tick = () => {
+          const t0 = performance.now();
+          let done = false;
+          while (!done && performance.now() - t0 < 6) done = !!sc.step(SAMPLE_RATE / 10) || sc.position >= SWAP_SEC * SAMPLE_RATE;
+          if (done) resolve(window.SPCScan.sampleSummary(sc)); else setTimeout(tick, 4);
+        };
+        tick();
+      };
+      try {
+        const w = new Worker('js/scan-worker.js?v=' + VERSION);
+        w.onmessage = (e) => { if (e.data.type === 'samples') { w.terminate(); resolve(e.data); } };
+        w.onerror = (e) => { e.preventDefault(); w.terminate(); inline(); };
+        w.postMessage({ type: 'samples', buffer: item.buffer.slice(0), sec: SWAP_SEC });
+      } catch (e) { inline(); }
+    });
+    return item.samples;
+  }
+
+  // This song's own sample `src` as it is in the file: { mem, start, loop, baseHz }
+  function ownSample(item, src) {
+    const u8 = new Uint8Array(item.buffer);
+    const mem = u8.subarray(0x100, 0x10100);
+    const dir = u8[0x10100 + 0x5D];
+    const d = (dir * 0x100 + src * 4) & 0xFFFF;
+    const start = mem[d] | (mem[(d + 1) & 0xFFFF] << 8), loop = mem[(d + 2) & 0xFFFF] | (mem[(d + 3) & 0xFFFF] << 8);
+    let baseHz = state.rollData && state.index >= 0 && state.playlist[state.index] === item ? state.rollData.base[src] : undefined;
+    if (baseHz === undefined) baseHz = window.SPCScan.analyzeSample(mem, dir, src).baseHz;
+    return { mem, start, loop, baseHz };
+  }
+
+  function samplePeak(mem, start, loop) {
+    const { pcm } = window.SPCScan.decodeSample(mem, start, loop);
+    let p = 0;
+    for (let i = 0; i < pcm.length; i++) p = Math.max(p, Math.abs(pcm[i]));
+    return p;
+  }
+
+  // Pitch ratio and volume for playing sample `b` where the song expects sample `a`
+  function swapTuning(a, b, semi, vol) {
+    let ratio = a.baseHz > 0 && b.baseHz > 0 ? a.baseHz / b.baseHz : 1;
+    ratio *= Math.pow(2, (semi || 0) / 12);
+    const pa = samplePeak(a.mem, a.start, a.loop), pb = samplePeak(b.mem, b.start, b.loop);
+    const auto = pa > 0 && pb > 0 ? Math.min(4, Math.max(0.25, pa / pb)) : 1;
+    return { ratio, gain: auto * (vol ?? 100) / 100 };
+  }
+
+  const swapUI = { token: 0, donorToken: 0 };
+  // Build the emulator's swap table for the current song (donor songs are scanned first when needed)
+  async function applySwaps() {
+    const item = state.playlist[state.index];
+    const token = ++swapUI.token;
+    if (!item) return;
+    const list = loadSwaps(item);
+    const map = new Map();
+    const missing = [];
+    for (const s of list) {
+      const donor = state.playlist.find((x) => x.name === s.from);
+      if (!donor) { missing.push(s.from); continue; }
+      const info = await songSamples(donor);
+      if (token !== swapUI.token) return;
+      const b = info.list.find((x) => x.srcn === s.fsrc);
+      if (!b) continue;
+      const bs = { mem: info.mem, start: b.start, loop: b.loop, baseHz: b.baseHz };
+      const { ratio, gain } = swapTuning(ownSample(item, s.src), bs, s.semi, s.vol);
+      map.set(s.src, { mem: info.mem, start: b.start, loop: b.loop, ratio, gain });
+    }
+    if (token !== swapUI.token || !state.emu) return;
+    state.emu.setSwaps(map);
+    swapUI.missing = [...new Set(missing)];
+    renderSwapList();
+  }
+
+  function renderSwapList() {
+    const item = state.playlist[state.index];
+    const ul = $('swapList');
+    ul.innerHTML = '';
+    if (!item) return;
+    for (const s of loadSwaps(item)) {
+      const li = document.createElement('li');
+      const span = document.createElement('span');
+      const self = s.from === item.name;
+      span.textContent = t('{a} ← {song} の {b}', { a: hex2(s.src), song: self ? t('この曲') : s.from, b: hex2(s.fsrc) }) +
+        t('（{semi} 半音、音量 {vol}%）', { semi: (s.semi > 0 ? '+' : '') + (s.semi || 0), vol: s.vol ?? 100 });
+      if (swapUI.missing && swapUI.missing.includes(s.from)) { span.textContent += ' ' + t('※この曲がプレイリストにないので鳴りません'); li.className = 'missing'; }
+      const edit = document.createElement('button');
+      edit.type = 'button'; edit.className = 'btn small ghost'; edit.textContent = t('調整');
+      edit.addEventListener('click', () => editSwap(s));
+      const del = document.createElement('button');
+      del.type = 'button'; del.className = 'btn small ghost'; del.textContent = t('元に戻す');
+      del.addEventListener('click', () => { saveSwaps(item, loadSwaps(item).filter((x) => x.src !== s.src)); applySwaps(); renderSwapList(); });
+      li.append(span, edit, del);
+      ul.appendChild(li);
+    }
+  }
+
+  // Fill "この曲の音色" with the samples this song plays (known so far)
+  function fillSwapTargets(keep) {
+    const item = state.playlist[state.index];
+    const sel = $('swapSrc');
+    const cur = keep ?? sel.value;
+    const srcs = new Set(state.rollData ? Object.keys(state.rollData.base).map(Number) : []);
+    if (item) for (const s of loadSwaps(item)) srcs.add(s.src);
+    sel.innerHTML = '';
+    for (const src of [...srcs].sort((a, b) => a - b)) {
+      const o = document.createElement('option');
+      o.value = src;
+      o.textContent = hex2(src) + ' · ' + noteName(state.rollData && state.rollData.base[src]);
+      sel.appendChild(o);
+    }
+    if (cur !== '' && [...sel.options].some((o) => o.value === String(cur))) sel.value = String(cur);
+    $('swapStatus').textContent = srcs.size ? '' : t('曲の解析中です。少し待ってから開き直してください');
+  }
+
+  function fillSwapSongs(keep) {
+    const sel = $('swapFrom');
+    const cur = keep ?? sel.value;
+    sel.innerHTML = '';
+    state.playlist.forEach((it, i) => {
+      const o = document.createElement('option');
+      o.value = it.name;
+      o.textContent = i === state.index ? it.name + ' ' + t('（この曲）') : it.name;
+      sel.appendChild(o);
+    });
+    const others = state.playlist.filter((_, i) => i !== state.index);
+    if (cur && state.playlist.some((it) => it.name === cur)) sel.value = cur;
+    else if (others.length) sel.value = others[0].name;
+    $('swapNoOthers').hidden = others.length > 0;
+  }
+
+  async function fillSwapDonor(keep) {
+    const sel = $('swapFsrc');
+    const donor = state.playlist.find((x) => x.name === $('swapFrom').value);
+    sel.innerHTML = '';
+    sel.disabled = true;
+    $('swapApply').disabled = true;
+    if (!donor) return;
+    const token = ++swapUI.donorToken;
+    const wait = document.createElement('option');
+    wait.textContent = t('音色を探しています…');
+    sel.appendChild(wait);
+    const info = await songSamples(donor);
+    if (token !== swapUI.donorToken) return;
+    sel.innerHTML = '';
+    for (const b of info.list) {
+      const o = document.createElement('option');
+      o.value = b.srcn;
+      o.textContent = hex2(b.srcn) + ' · ' + noteName(b.baseHz);
+      sel.appendChild(o);
+    }
+    if (!info.list.length) { const o = document.createElement('option'); o.textContent = t('音色が見つかりません'); sel.appendChild(o); return; }
+    if (keep !== undefined && info.list.some((b) => b.srcn === keep)) sel.value = String(keep);
+    sel.disabled = false;
+    $('swapApply').disabled = false;
+  }
+
+  function editSwap(s) {
+    fillSwapTargets(s.src);
+    fillSwapSongs(s.from);
+    $('swapSemi').value = s.semi || 0;
+    $('swapVol').value = s.vol ?? 100;
+    fillSwapDonor(s.fsrc);
+  }
+
+  function addSwap() {
+    const item = state.playlist[state.index];
+    const src = Number($('swapSrc').value), fsrc = Number($('swapFsrc').value);
+    if (!item || $('swapSrc').value === '' || $('swapFsrc').value === '' || Number.isNaN(fsrc)) return;
+    const semi = Math.max(-36, Math.min(36, Math.round(Number($('swapSemi').value) || 0)));
+    const vol = Math.max(0, Math.min(400, Math.round(Number($('swapVol').value) || 0)));
+    const list = loadSwaps(item).filter((x) => x.src !== src);
+    list.push({ src, from: $('swapFrom').value, fsrc, semi, vol });
+    list.sort((a, b) => a.src - b.src);
+    saveSwaps(item, list);
+    applySwaps();
+    renderSwapList();
+  }
+
+  // Listen to a sample alone for a moment (b: true = the chosen sample of the other song, with the pitch fix)
+  async function hearSample(other) {
+    const item = state.playlist[state.index];
+    if (!item || $('swapSrc').value === '') return;
+    ensureAudio();
+    if (state.ctx.state === 'suspended') state.ctx.resume();
+    const a = ownSample(item, Number($('swapSrc').value));
+    let smp = a, rate = 1, gain = 1;
+    if (other) {
+      const donor = state.playlist.find((x) => x.name === $('swapFrom').value);
+      if (!donor || $('swapFsrc').value === '') return;
+      const info = await songSamples(donor);
+      const b = info.list.find((x) => x.srcn === Number($('swapFsrc').value));
+      if (!b) return;
+      smp = { mem: info.mem, start: b.start, loop: b.loop, baseHz: b.baseHz };
+      const tu = swapTuning(a, smp, Number($('swapSemi').value), Number($('swapVol').value));
+      rate = tu.ratio; gain = tu.gain;
+    }
+    const { pcm, loopIndex } = window.SPCScan.decodeSample(smp.mem, smp.start, smp.loop);
+    const len = Math.round(SAMPLE_RATE * 1.2 * rate);
+    const n = loopIndex >= 0 ? len : Math.min(len, pcm.length);
+    if (!n) return;
+    const buf = state.ctx.createBuffer(1, n, SAMPLE_RATE);
+    const ch = buf.getChannelData(0);
+    const seg = pcm.length - loopIndex;
+    for (let i = 0; i < n; i++) {
+      const j = i < pcm.length || loopIndex < 0 ? i : loopIndex + ((i - loopIndex) % seg);
+      ch[i] = Math.max(-1, Math.min(1, (pcm[j] / 32768) * gain * 0.6));
+    }
+    const fade = Math.min(n, 1600);
+    for (let i = 0; i < fade; i++) ch[n - 1 - i] *= i / fade;
+    if (swapUI.hear) try { swapUI.hear.stop(); } catch (e) { /* already stopped */ }
+    const node = state.ctx.createBufferSource();
+    node.buffer = buf;
+    node.playbackRate.value = rate;
+    node.connect(state.gain);
+    node.start();
+    swapUI.hear = node;
+  }
+
+  function refreshSwapPanel() {
+    $('swapBox').hidden = state.index < 0;
+    if (!$('swapBox').open) { renderSwapList(); return; }
+    fillSwapTargets();
+    fillSwapSongs();
+    fillSwapDonor();
+    renderSwapList();
+  }
+
+  function initSwapPanel() {
+    $('swapBox').addEventListener('toggle', () => { if ($('swapBox').open) refreshSwapPanel(); });
+    $('swapSrc').addEventListener('focus', () => fillSwapTargets());
+    $('swapFrom').addEventListener('change', () => fillSwapDonor());
+    $('swapApply').addEventListener('click', addSwap);
+    $('swapHearA').addEventListener('click', () => hearSample(false));
+    $('swapHearB').addEventListener('click', () => hearSample(true));
+  }
+
   // ---------- instrument mode ("音色ごと": ON/OFF by instrument instead of by channel) ----------
   let inst = null;
   function setInstMode(on) {
@@ -563,6 +825,7 @@
       if (token !== state.anaToken) return;
       for (const s of d.snaps) if (!emu.snaps[s.k]) emu.snaps[s.k] = s.state;
       if (d.roll && (d.roll.count || d.roll.samples.length)) state.rollData.append(d.roll);
+      if (d.roll && d.roll.samples.length && $('swapBox').open && document.activeElement !== $('swapSrc')) fillSwapTargets();
       state.analysis.pos = d.pos;
       if (d.result) {
         state.analysis.result = d.result;
@@ -713,6 +976,8 @@
     $('length').textContent = info.lengthSec ? fmt(info.lengthSec) : '--:--';
     $('seekStatus').textContent = '';
     startAnalysis(item.buffer, emu);
+    applySwaps();
+    refreshSwapPanel();
     renderPlaylist();
     if (autoplay) play();
     else updateTransport();
@@ -959,6 +1224,7 @@
     $('groupCh').addEventListener('click', () => setGroup('channel'));
     $('groupInst').addEventListener('click', () => setGroup('sample'));
     $('groupGrp').addEventListener('click', () => setGroup('inst'));
+    initSwapPanel();
     inst = new window.InstPanel($('instruments'), () => setMuteFromEnabled(), { ...mergeHooks, barAfter: $('quietOff') });
     updateUnitLabels();
     roll.onSeek = (sec) => { if (state.emu) seekTo(Math.min(Math.max(0, sec), songDuration())); };

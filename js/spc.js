@@ -142,7 +142,7 @@
         [ram[0xFD], ram[0xFE], ram[0xFF]]
       );
       const mute = this.dsp ? this.dsp.muteMask : 0;
-      if (this.dsp) { dsp.gain.set(this.dsp.gain); dsp.instGain = this.dsp.instGain; }
+      if (this.dsp) { dsp.gain.set(this.dsp.gain); dsp.instGain = this.dsp.instGain; dsp.swap = this.dsp.swap; }
       this.smp = smp;
       this.dsp = dsp;
       dsp.muteMask = mute;
@@ -153,6 +153,7 @@
     setMuteMask(mask) { this.dsp.muteMask = mask & 0xFF; }
     setGains(gains) { this.dsp.gain.set(gains); }
     setInstGains(map) { this.dsp.instGain = map; }
+    setSwaps(map) { this.dsp.swap = map && map.size ? map : null; }
     voiceSrc(i) { return this.dsp.regs[(i << 4) | 4]; }
 
     // Fill two Float32 arrays with `count` samples at 32 kHz (pass null to discard output)
