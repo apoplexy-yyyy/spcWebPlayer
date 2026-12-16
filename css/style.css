@@ -144,7 +144,7 @@ main > *, .player > * { min-width: 0; }
 .instBar { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .instBar[hidden] { display: none; }
 .instBar .hint { margin: 0; }
-.swapBox { background: var(--panel2); border-radius: 10px; padding: 8px 12px; font-size: 13px; }
+.swapBox { margin-top: 4px; background: var(--panel2); border-radius: 10px; padding: 8px 12px; font-size: 13px; }
 .swapBox[hidden] { display: none; }
 .swapBox summary { cursor: pointer; font-weight: 600; }
 .swapBox summary .hint { font-weight: 400; margin-left: 6px; }
@@ -293,7 +293,7 @@ header { padding-bottom: 4px; }
   .player .seek { order: 4; }
   .player .ch-head { order: 5; }
   .player .channels { order: 6; }
-  .player .swapBox { order: 6; }
+  .player .swapBox { order: 9; }
   .player .viz { order: 7; }
   .player .hint { order: 8; }
   .side .drop { padding: 10px 8px; gap: 6px; font-size: 12px; }
