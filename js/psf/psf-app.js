@@ -760,6 +760,17 @@
     });
   }
 
+  // Until a file is loaded every control of the player is off (choosing files stays on)
+  function setControlsEnabled(on) {
+    for (const el of document.querySelectorAll('.player button, .player input, .player select')) {
+      if (el.closest('#drop')) continue;
+      if (!on) { if (!el.disabled) { el.disabled = true; el.dataset.noSong = '1'; } }
+      else if (el.dataset.noSong) { el.disabled = false; delete el.dataset.noSong; }
+    }
+    document.querySelector('.player').classList.toggle('noSong', !on);
+  }
+  const noSong = () => document.querySelector('.player').classList.contains('noSong');
+
   async function selectTrack(i, autoplay) {
     if (i < 0 || i >= state.playlist.length) return;
     const token = ++state.loadToken;
@@ -786,6 +797,7 @@
     if (token !== state.loadToken) return;
     const emu = new PSFEmu(image, { viz: true });
     state.emu = emu;
+    if (noSong()) { setControlsEnabled(true); updateCycleControls(); }
     resetPosition();
     restartCycle();
     channelEls.forEach((c) => { c.shown = 0; });
@@ -972,6 +984,7 @@
     });
     applyMute();
     updateTransport();
+    setControlsEnabled(false);
 
     $('file').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
     $('forget').addEventListener('click', async () => {

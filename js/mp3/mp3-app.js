@@ -694,6 +694,17 @@
     }
   }
 
+  // Until a file is loaded every control of the player is off (choosing files stays on, and so does the model, which is picked before the first separation)
+  function setControlsEnabled(on) {
+    for (const el of document.querySelectorAll('.player button, .player input, .player select')) {
+      if (el.closest('#drop') || el.id === 'model') continue;
+      if (!on) { if (!el.disabled) { el.disabled = true; el.dataset.noSong = '1'; } }
+      else if (el.dataset.noSong) { el.disabled = false; delete el.dataset.noSong; }
+    }
+    document.querySelector('.player').classList.toggle('noSong', !on);
+  }
+  const noSong = () => document.querySelector('.player').classList.contains('noSong');
+
   let selectSeq = 0;
   async function selectTrack(i, autoplay, autoSep = true) {
     const item = state.playlist[i];
@@ -719,6 +730,7 @@
       return;
     }
     if (seq !== selectSeq) return;
+    if (noSong()) setControlsEnabled(true);
     showCurrentTracks();
     updateTransport();
     if (autoSep) maybeSeparate(item);
@@ -1028,9 +1040,10 @@
       if (/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(tag) && e.key === ' ') return;
       if (/^(SELECT|TEXTAREA)$/.test(tag)) return;
       if (e.key === ' ') { e.preventDefault(); if (!$('play').disabled) (state.playing ? pause() : play()); }
+      else if (noSong()) { /* nothing loaded yet */ }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); seekTo(position() - 5); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); seekTo(position() + 5); }
-      else if (/^Digit[1-9]$/.test(e.code) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      else if (/^Digit[1-9]$/.test(e.code) && !noSong() && !e.ctrlKey && !e.metaKey && !e.altKey) {
         const i = Number(e.code.slice(5)) - 1;
         if (e.shiftKey) soloTrack(i); else toggleTrack(i);
       }
@@ -1039,6 +1052,7 @@
     I18N.onChange(() => { buildModelMenu(); buildCards(); updateSepUI(); showSaved(savedCount); waveDirty = true; });
     window.addEventListener('resize', () => { waveDirty = true; });
     updateTransport();
+    setControlsEnabled(false);
     restoreSaved();
     requestAnimationFrame(frame);
   }
