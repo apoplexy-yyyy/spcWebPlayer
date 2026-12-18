@@ -951,6 +951,16 @@
   }
 
   // ---------- playback control ----------
+  // Until an SPC is loaded every control of the player is off (choosing files stays on)
+  function setControlsEnabled(on) {
+    for (const el of document.querySelectorAll('.player button, .player input, .player select')) {
+      if (el.closest('#drop')) continue;
+      if (!on) { if (!el.disabled) { el.disabled = true; el.dataset.noSong = '1'; } }
+      else if (el.dataset.noSong) { el.disabled = false; delete el.dataset.noSong; }
+    }
+    document.querySelector('.player').classList.toggle('noSong', !on);
+  }
+
   function selectTrack(i, autoplay) {
     const item = state.playlist[i];
     if (!item) return;
@@ -965,6 +975,7 @@
     state.seeking = false;
     state.emu = emu;
     hideError();
+    if (document.querySelector('.player').classList.contains('noSong')) { setControlsEnabled(true); updateCycleControls(); }
     state.index = i;
     resetPosition();
     restartCycle();
@@ -1235,6 +1246,7 @@
     $('tabFft').addEventListener('click', () => setTab('fft'));
     applyMute();
     updateTransport();
+    setControlsEnabled(false);
 
     $('file').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
     const drop = $('drop');
@@ -1329,7 +1341,7 @@
     document.addEventListener('keydown', (e) => {
       if (e.target.tagName === 'SELECT') return;
       if (e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && e.target.type !== 'range') return;
-      const m = !state.instMode && /^Digit([0-8])$/.exec(e.code);
+      const m = !state.instMode && state.emu && /^Digit([0-8])$/.exec(e.code);
       if (m) {
         const n = parseInt(m[1], 10);
         if (n === 0) setAll(true);

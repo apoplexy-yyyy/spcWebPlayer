@@ -63,6 +63,9 @@ main { max-width: 1280px; margin: 0 auto; padding: 8px 24px 40px; display: grid;
 }
 .icon.big { width: 52px; height: 52px; font-size: 20px; background: var(--accent); color: #fff; }
 .icon:disabled { opacity: .4; cursor: default; }
+.player button:disabled, .player input:disabled, .player select:disabled { opacity: .4; cursor: not-allowed; filter: none; }
+.player.noSong .ch { opacity: .45; }
+.player.noSong .ch button:disabled, .player.noSong .ch input:disabled { opacity: 1; }
 .time { font-variant-numeric: tabular-nums; font-size: 15px; margin: 0 8px; }
 .opt { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
 .vol { margin-left: auto; }
