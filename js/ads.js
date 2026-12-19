@@ -14,19 +14,21 @@
   ] : [
     fits('(min-width: 776px)') && { id: 'feac83d7b35d90ac4e7f79f614f0c14a', box: top }, // 728x90
     { id: 'b3b3c1901d9ba8ff147c6cee102db4a9', box: mid },            // 300x250
-    // fixed on the right, 160x600: only where the margin beside the page has room for it
-    fits('(min-width: 1600px) and (min-height: 680px)') && { id: 'ebea2981d911ccd239dfa82471b4eddb', box: document.body, side: true },
   ].filter(Boolean);
 
   if (phone) document.documentElement.classList.add('adPhone'); // room for the overlay below the footer
 
-  // The fixed ad moves the whole page into a wrapper unless one exists, which would blank the ads already shown.
-  // It sits in the empty margin here, so an empty wrapper is enough and the page stays where it is.
-  if (list.some((x) => x.side)) {
+  // Fixed on the right, 160x600 (PC). style.css makes room for it and hides it when the window gets too small.
+  const SIDE = { id: 'ebea2981d911ccd239dfa82471b4eddb', box: document.body };
+  const sideFits = window.matchMedia('(min-width: 1400px) and (min-height: 640px)'); // same as in style.css
+  // This ad moves the whole page into a wrapper unless one exists, which would blank the ads already shown.
+  // The room is made in style.css, so an empty wrapper is enough.
+  function loadSide() {
     const w = document.createElement('div');
     w.setAttribute('data-admax-sticky-wrapper', '');
     w.appendChild(document.createElement('div'));
     document.body.appendChild(w);
+    return load(SIDE);
   }
 
   function run(src, box) {
@@ -58,5 +60,10 @@
     }
   }
 
-  (async () => { for (const x of list) await load(x); })();
+  (async () => {
+    for (const x of list) await load(x);
+    if (phone) return;
+    if (sideFits.matches) loadSide();
+    else sideFits.addEventListener('change', loadSide, { once: true }); // the window was made larger
+  })();
 })();

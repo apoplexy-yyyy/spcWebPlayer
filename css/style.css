@@ -360,4 +360,7 @@ header { padding-bottom: 4px; }
 @media (max-width: 775px) { .adTop { display: none; } }
 @media (max-width: 600px) { .adTop { display: block; min-height: 50px; } }
 html.adPhone .adTop { display: block; }
+/* the fixed ad on the right (160x600): beside the page from 1600px, below that the page moves over for it */
+@media (min-width: 1400px) and (max-width: 1599px) and (min-height: 640px) { html:not(.adPhone) body { padding-right: 160px; } }
+@media (max-width: 1399px), (max-height: 639px) { [data-admax-sticky-wrapper] { display: none; } }
 html.adPhone body { padding-bottom: 72px; }
