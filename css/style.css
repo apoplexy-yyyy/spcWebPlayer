@@ -352,3 +352,12 @@ header { padding-bottom: 4px; }
 @media (max-width: 600px) {
   .channels.stems { grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 5px; max-width: calc(var(--n, 4) * 100px); }
 }
+
+/* ads: the space is kept from the start so the page does not jump when they arrive */
+.adSlot { text-align: center; line-height: 0; overflow: hidden; }
+.adTop { min-height: 90px; margin: 8px 0; }
+.adMid { min-height: 250px; }
+@media (max-width: 775px) { .adTop { display: none; } }
+@media (max-width: 600px) { .adTop { display: block; min-height: 50px; } }
+html.adPhone .adTop { display: block; }
+html.adPhone body { padding-bottom: 72px; }
