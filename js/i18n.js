@@ -169,6 +169,7 @@
     // psf.html
     'SPC 版へ': 'SPC version',
     'PSF 版': 'PSF version',
+    'ほかの作品': 'Other works',
     'PlayStation の PSF ファイルをチャンネル別に ON/OFF して再生': 'Play PlayStation PSF files with each channel switched ON/OFF',
     'PSF ファイルを .psflib と一緒にここにドロップ': 'Drop PSF files here together with their .psflib',
     'PSF の入手先：': 'Get PSF files:',
