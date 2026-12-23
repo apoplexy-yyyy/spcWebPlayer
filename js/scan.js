@@ -18,6 +18,7 @@
   const MIN_CONFIRM = 30 * SAMPLE_RATE; // repetition must be confirmed for this long
   const SILENCE_END = 5 * SAMPLE_RATE;  // silence this long = song ended
   const TOLERANCE = 480;        // 15 ms: timing jitter allowed between loop iterations
+  const PITCH_TOLERANCE = 0.04; // same note = pitch within about 0.7 semitone (vibrato, detune)
 
   const FLAG_NOISE = 1, FLAG_KON = 2;
 
@@ -142,6 +143,9 @@
       this.emu = new SPCEmu(buffer);
       this.times = [];
       this.keys = [];
+      this.pitchOn = [];      // pitch register at each key-on (0 = noise, which has no pitch)
+      this.pitchSoon = [];    // the same within 10 ms: some drivers write the pitch after the key-on
+      this.pendingPitch = []; // key-ons whose pitchSoon is not read yet
       this.lastSound = -1;
       this.nextCheck = CHECK_EVERY;
       this.result = null;
@@ -158,6 +162,10 @@
         this.noteEnv(srcn, (regs[b | 5] & 0x80) ? regs[b | 5] * 256 + regs[b | 6] : 0x10000 + regs[b | 7]);
         this.times.push(t);
         this.keys.push((voice << 8) | srcn);
+        const pitch = this.voicePitch(voice);
+        this.pitchOn.push(pitch);
+        this.pitchSoon.push(pitch);
+        this.pendingPitch.push(this.keys.length - 1);
         this.konMask |= 1 << voice;
         if (!this.samples[srcn]) {
           const info = analyzeInstrument(this.emu.smp.ram, this.emu.dsp.regs[0x5D], srcn);
@@ -165,6 +173,17 @@
           this.newSamples.push(info);
         }
       };
+    }
+
+    voicePitch(voice) {
+      const regs = this.emu.dsp.regs, b = voice << 4;
+      return (regs[0x3D] >> voice) & 1 ? 0 : ((regs[b | 3] & 0x3F) << 8) | regs[b | 2];
+    }
+
+    // Do key-ons i and j play the same note?
+    samePitch(i, j) {
+      const near = (a, b) => Math.abs(a - b) <= PITCH_TOLERANCE * Math.max(a, b);
+      return near(this.pitchOn[i], this.pitchOn[j]) || near(this.pitchSoon[i], this.pitchSoon[j]);
     }
 
     // Count which envelope setting a sample is started with (games usually fix it per instrument)
@@ -203,6 +222,8 @@
         out[p++] = ((non >> v) & 1 ? FLAG_NOISE : 0) | ((this.konMask >> v) & 1 ? FLAG_KON : 0);
       }
       this.konMask = 0;
+      for (const i of this.pendingPitch) this.pitchSoon[i] = this.voicePitch(this.keys[i] >> 8);
+      this.pendingPitch.length = 0;
       this.frameCount++;
     }
 
@@ -227,7 +248,7 @@
           const loop = this.detectLoop();
           if (loop) return this.finish(loop);
         }
-        if (pos >= MAX_SEC * SAMPLE_RATE) return this.finish({ type: 'none', scanned: pos });
+        if (pos >= MAX_SEC * SAMPLE_RATE) return this.finish(this.detectLoop(false) || { type: 'none', scanned: pos });
       }
       return null;
     }
@@ -238,18 +259,21 @@
       return result;
     }
 
-    detectLoop() {
+    // usePitch: false ignores the notes and compares only voice, sample and timing (last resort when nothing repeats)
+    detectLoop(usePitch = true) {
       const t = this.times, k = this.keys, n = t.length;
       if (n < 16) return null;
       for (let p = 1; p <= n >> 1; p++) {
         if (k[n - 1] !== k[n - 1 - p]) continue;
-        // Each event must recur one period later with the same voice/sample.
+        // Each event must recur one period later with the same voice/sample and note
+        // (a steady arpeggio over changing chords repeats in rhythm long before the song loops).
         // Drivers that accumulate fractional tempo shift notes by a tick between
         // iterations, so the period is compared with a tolerance.
         const period = t[n - 1] - t[n - 1 - p];
         if (period < MIN_PERIOD) continue;
         let i = n - 1;
-        while (i - p >= 0 && k[i] === k[i - p] && Math.abs(t[i] - t[i - p] - period) <= TOLERANCE) i--;
+        while (i - p >= 0 && k[i] === k[i - p] && Math.abs(t[i] - t[i - p] - period) <= TOLERANCE
+          && (!usePitch || this.samePitch(i, i - p))) i--;
         const s = i + 1; // every event from s onwards repeats the event p earlier
         if (n - s < p) continue;
         if (this.emu.samplesPlayed - t[s] < Math.max(MIN_CONFIRM, period)) continue;
