@@ -18,6 +18,7 @@
   const MIN_CONFIRM = 30 * SAMPLE_RATE; // repetition must be confirmed for this long
   const SILENCE_END = 5 * SAMPLE_RATE;  // silence this long = song ended
   const TOLERANCE = 480;        // 15 ms: timing jitter allowed between loop iterations
+  const PART_TOLERANCE = 1600;  // 50 ms: the same when one part is compared with itself over several passes (tempo drifts)
   const PITCH_TOLERANCE = 0.04; // same note = pitch within about 0.7 semitone (vibrato, detune)
 
   const FLAG_NOISE = 1, FLAG_KON = 2;
@@ -277,9 +278,59 @@
         const s = i + 1; // every event from s onwards repeats the event p earlier
         if (n - s < p) continue;
         if (this.emu.samplesPlayed - t[s] < Math.max(MIN_CONFIRM, period)) continue;
-        return { type: 'loop', loopStart: t[s - p], loopEnd: t[s] };
+        return this.mainLoop({ type: 'loop', loopStart: t[s - p], loopEnd: t[s] });
       }
       return null;
+    }
+
+    // Some songs loop a part (usually drums) on a length of its own, so everything lines up again only after several
+    // passes (FF5 "Fate in Haze": 63 s for the song, 17 s for the drums, 253 s until both meet). The loop one hears is
+    // the one most notes follow. If any part needs the full period by itself (say a melody that changes from pass to
+    // pass), the song really takes that long and is left alone.
+    mainLoop(loop) {
+      const t = this.times, k = this.keys, start = loop.loopStart, full = loop.loopEnd - start;
+      const tol = PART_TOLERANCE;
+      const same = (i, j) => k[i] === k[j] && this.samePitch(i, j);
+      const parts = [[], [], [], [], [], [], [], []];
+      for (let i = 0; i < t.length; i++) if (t[i] >= start) parts[k[i] >> 8].push(i);
+      const used = parts.filter((ev) => ev.length);
+
+      // the shortest period with which a part repeats all the way from the loop start
+      const ownPeriod = (ev) => {
+        const last = ev.length - 1;
+        for (let p = 1; p <= ev.length >> 1; p++) {
+          const period = t[ev[last]] - t[ev[last - p]];
+          if (period > full * 0.6) break;
+          let i = last;
+          while (i >= p && same(ev[i], ev[i - p]) && Math.abs(t[ev[i]] - t[ev[i - p]] - period) <= tol) i--;
+          if (i < p) return period;
+        }
+        return full;
+      };
+      const repeats = (ev, period) => {
+        let j = 0;
+        for (const i of ev) {
+          const at = t[i] - period;
+          if (at < start - tol) continue;
+          while (j < ev.length && t[ev[j]] < at - tol) j++;
+          let m = j;
+          while (m < ev.length && t[ev[m]] <= at + tol && !same(i, ev[m])) m++;
+          if (m >= ev.length || t[ev[m]] > at + tol) return false;
+        }
+        return true;
+      };
+      const own = used.map(ownPeriod);
+      if (own.includes(full)) return loop;
+      const notes = used.reduce((n, ev) => n + ev.length, 0);
+      let best = null;
+      for (const o of own) {
+        const passes = Math.round(full / o), period = full / passes;
+        if (period < MIN_PERIOD || Math.abs(period - o) > tol) continue;
+        const kept = used.reduce((n, ev) => n + (repeats(ev, period) ? ev.length : 0), 0);
+        if (!best || kept > best.kept || (kept === best.kept && period > best.period)) best = { kept, period };
+      }
+      if (!best || best.kept < notes * 2 / 3) return loop;
+      return { type: 'loop', loopStart: start, loopEnd: start + Math.round(best.period) };
     }
 
     // Snapshots taken since index `from`
