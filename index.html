@@ -23,15 +23,15 @@
   <meta property="og:image" content="https://apoplexy-yyyy.github.io/spcWebPlayer/og.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://apoplexy-yyyy.github.io/spcWebPlayer/og.png">
-  <link rel="icon" href="favicon.ico?v=1.31.0" sizes="32x32">
-  <link rel="icon" href="favicon.svg?v=1.31.0" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=1.31.0">
-  <link rel="stylesheet" href="css/style.css?v=1.31.0">
+  <link rel="icon" href="favicon.ico?v=1.31.1" sizes="32x32">
+  <link rel="icon" href="favicon.svg?v=1.31.1" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=1.31.1">
+  <link rel="stylesheet" href="css/style.css?v=1.31.1">
 </head>
 <body>
   <header>
     <div class="headRow">
-      <h1>SPC Channel Player <span class="version">v1.31.0</span></h1>
+      <h1>SPC Channel Player <span class="version">v1.31.1</span></h1>
       <p class="sub" data-i18n>SPC ファイルをチャンネル別に ON/OFF して再生</p>
       <div class="headTools">
       <a class="btn small ghost toPsf" href="psf.html" id="toPsf" data-i18n>PSF 版</a>
@@ -129,6 +129,7 @@
             <button id="allOn" class="btn small" data-i18n>全て ON</button>
             <button id="allOff" class="btn small ghost" data-i18n>全て OFF</button>
             <button id="quietOff" class="btn small ghost toggleBtn" type="button" aria-pressed="false" title="OFF のチャンネルを消さずに、10% の音量で鳴らします" data-i18n-title data-i18n>OFF を小さく鳴らす</button>
+            <button id="clipOpen" class="btn small toggleBtn" type="button" title="いま聞いた直前の 30 秒を、いまの鳴り方（ソロや「OFF を小さく鳴らす」）のまま mp3 ファイルにします" data-i18n-title data-i18n>mp3書き出し</button>
           </div>
         </div>
         <div id="channels" class="channels ch24"></div>
@@ -166,18 +167,15 @@
               </label>
             </div>
           </div>
-          <div class="clipRow">
-            <button id="clipOpen" class="btn small toggleBtn" type="button" title="いま聞いた直前の 30 秒を、いまの鳴り方（ソロや「OFF を小さく鳴らす」）のまま mp3 ファイルにします" data-i18n-title data-i18n>mp3書き出し</button>
-            <div id="clipBox" class="clipBox" hidden>
-              <span class="clipEdge"><button class="btn small ghost" type="button" data-clip="start,-1" title="開始を 1 秒早く" data-i18n-title>−1</button><b id="clipFrom"></b><button class="btn small ghost" type="button" data-clip="start,1" title="開始を 1 秒遅く" data-i18n-title>+1</button></span>
-              <span>〜</span>
-              <span class="clipEdge"><button class="btn small ghost" type="button" data-clip="end,-1" title="終了を 1 秒早く" data-i18n-title>−1</button><b id="clipTo"></b><button class="btn small ghost" type="button" data-clip="end,1" title="終了を 1 秒遅く" data-i18n-title>+1</button></span>
-              <span id="clipLen" class="hint"></span>
-              <button id="clipPlay" class="btn small ghost" type="button"></button>
-              <button id="clipSave" class="btn small" type="button" data-i18n>mp3を保存</button>
-              <button id="clipClose" class="btn small ghost" type="button" title="書き出しをやめる" data-i18n-title>✕</button>
-              <span id="clipStatus" class="hint clipStatus"></span>
-            </div>
+          <div id="clipBox" class="clipBox" hidden>
+            <span class="clipEdge"><button class="btn small ghost" type="button" data-clip="start,-1" title="開始を 1 秒早く" data-i18n-title>−1</button><b id="clipFrom"></b><button class="btn small ghost" type="button" data-clip="start,1" title="開始を 1 秒遅く" data-i18n-title>+1</button></span>
+            <span>〜</span>
+            <span class="clipEdge"><button class="btn small ghost" type="button" data-clip="end,-1" title="終了を 1 秒早く" data-i18n-title>−1</button><b id="clipTo"></b><button class="btn small ghost" type="button" data-clip="end,1" title="終了を 1 秒遅く" data-i18n-title>+1</button></span>
+            <span id="clipLen" class="hint"></span>
+            <button id="clipPlay" class="btn small ghost" type="button"></button>
+            <button id="clipSave" class="btn small" type="button" data-i18n>mp3を保存</button>
+            <button id="clipClose" class="btn small ghost" type="button" title="書き出しをやめる" data-i18n-title>✕</button>
+            <span id="clipStatus" class="hint clipStatus"></span>
           </div>
           <div id="rollBody" class="viz-body">
             <canvas id="rollAxis" class="vizAxis"></canvas>
@@ -278,18 +276,18 @@
     </nav>
   </footer>
 
-  <script src="js/i18n.js?v=1.31.0"></script>
-  <script src="js/smp.js?v=1.31.0"></script>
-  <script src="js/dsp.js?v=1.31.0"></script>
-  <script src="js/spc.js?v=1.31.0"></script>
-  <script src="js/timbre.js?v=1.31.0"></script>
-  <script src="js/scan.js?v=1.31.0"></script>
-  <script src="js/viz.js?v=1.31.0"></script>
-  <script src="js/roll.js?v=1.31.0"></script>
-  <script src="js/inst-panel.js?v=1.31.0"></script>
-  <script src="js/file-store.js?v=1.31.0"></script>
-  <script src="js/clip.js?v=1.31.0"></script>
-  <script src="js/app.js?v=1.31.0"></script>
-  <script src="js/ads.js?v=1.31.0"></script>
+  <script src="js/i18n.js?v=1.31.1"></script>
+  <script src="js/smp.js?v=1.31.1"></script>
+  <script src="js/dsp.js?v=1.31.1"></script>
+  <script src="js/spc.js?v=1.31.1"></script>
+  <script src="js/timbre.js?v=1.31.1"></script>
+  <script src="js/scan.js?v=1.31.1"></script>
+  <script src="js/viz.js?v=1.31.1"></script>
+  <script src="js/roll.js?v=1.31.1"></script>
+  <script src="js/inst-panel.js?v=1.31.1"></script>
+  <script src="js/file-store.js?v=1.31.1"></script>
+  <script src="js/clip.js?v=1.31.1"></script>
+  <script src="js/app.js?v=1.31.1"></script>
+  <script src="js/ads.js?v=1.31.1"></script>
 </body>
 </html>

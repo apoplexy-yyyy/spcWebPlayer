@@ -106,7 +106,7 @@ main > *, .player > * { min-width: 0; }
 .vizOverlay { position: absolute; inset: 0; pointer-events: none; }
 .viz-body[hidden] { display: none; }
 .rollCanvas { cursor: crosshair; }
-.clipRow, .clipBox { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; }
+.clipBox { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; }
 .clipBox[hidden] { display: none; }
 .clipEdge { display: inline-flex; align-items: center; gap: 5px; }
 .clipEdge b { min-width: 3.6em; text-align: center; font-variant-numeric: tabular-nums; }
