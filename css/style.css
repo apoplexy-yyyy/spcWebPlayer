@@ -106,6 +106,16 @@ main > *, .player > * { min-width: 0; }
 .vizOverlay { position: absolute; inset: 0; pointer-events: none; }
 .viz-body[hidden] { display: none; }
 .rollCanvas { cursor: crosshair; }
+.clipRow, .clipBox { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; }
+.clipBox[hidden] { display: none; }
+.clipEdge { display: inline-flex; align-items: center; gap: 5px; }
+.clipEdge b { min-width: 3.6em; text-align: center; font-variant-numeric: tabular-nums; }
+.clipEdge .btn.small { padding: 4px 7px; }
+.clipRange { position: absolute; top: 0; bottom: 0; background: rgba(240, 184, 76, .2); pointer-events: none; }
+.clipHandle { position: absolute; top: 0; bottom: 0; width: 24px; margin-left: -12px; cursor: ew-resize; touch-action: none; }
+.clipHandle::before { content: ''; position: absolute; left: 10px; top: 0; bottom: 0; width: 4px; background: #f0b84c; }
+.clipHandle::after { content: ''; position: absolute; left: 5px; top: calc(50% - 14px); width: 14px; height: 28px; border-radius: 5px; background: #f0b84c; }
+.clipRange[hidden], .clipHandle[hidden] { display: none; }
 .rollTip {
   position: absolute; pointer-events: none; white-space: nowrap; font-size: 12px;
   background: rgba(20, 21, 28, .92); border: 1px solid #3a3d4a; border-radius: 6px; padding: 3px 7px;

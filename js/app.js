@@ -38,6 +38,7 @@
 
   let spectro = null;
   let roll = null;
+  let clip = null;
 
   // ---------- channel UI ----------
   const channelEls = [];
@@ -973,6 +974,7 @@
     }
     state.seekToken++;
     state.seeking = false;
+    clip.close();
     state.emu = emu;
     hideError();
     if (document.querySelector('.player').classList.contains('noSong')) { setControlsEnabled(true); updateCycleControls(); }
@@ -996,6 +998,7 @@
 
   function play() {
     if (!state.emu) return;
+    clip.stopPreview();
     ensureAudio();
     state.ctx.resume();
     state.sync = null;
@@ -1196,7 +1199,9 @@
           t1 = t0 + zoom;
         }
         roll.render(state.rollData, state.enabled, t0, t1);
-        roll.drawOverlay(playSec, loopInfo());
+        const heard = clip.previewSec();
+        roll.drawOverlay(heard === null ? playSec : barSec(heard), loopInfo());
+        clip.draw();
       }
     }
     requestAnimationFrame(frame);
@@ -1214,6 +1219,40 @@
     $('fftBody').hidden = tab !== 'fft';
     $('fftBox').hidden = tab !== 'fft';
     if (tab === 'fft') spectro.layout(); else roll.layout();
+  }
+
+  // ---------- cutting out a sound (js/clip.js) ----------
+  // Which sounds are ON now, in words
+  function soundNow() {
+    const quiet = state.quietOff ? t('（ほかは小さく）') : '';
+    if (state.instMode) {
+      const on = inst.list.filter((k) => inst.on.get(k) !== false);
+      return { text: t(UNIT_TEXT[unitKind()][0]) + ' ' + on.map((k) => inst.label(k)).join('+') + quiet, all: on.length === inst.list.length };
+    }
+    const used = usedChannels();
+    const on = state.enabled.flatMap((e, i) => (e && used & (1 << i) ? [i + 1] : []));
+    return { text: 'ch ' + on.join('+') + quiet, all: state.enabled.every((e, i) => e || !(used & (1 << i))) };
+  }
+
+  function initClip() {
+    clip = new window.ClipTool({
+      song: () => (state.emu ? { emu: state.emu, buffer: state.playlist[state.index].buffer, title: $('title').textContent } : null),
+      now: () => playPos() / SAMPLE_RATE,
+      duration: songDuration,
+      loop: loopInfo,
+      wrap: barSec,
+      view: () => roll.view,
+      sound: soundNow,
+      audio: () => { ensureAudio(); state.ctx.resume(); return { ctx: state.ctx, out: state.gain }; },
+      pause: () => { if (state.playing) pause(); },
+      onOpen: () => { if (state.vizTab !== 'roll') setTab('roll'); },
+    });
+    // the clip follows ON/OFF and volumes set by hand, but not the pattern shuffle
+    const recapture = () => setTimeout(() => clip.capture(), 0);
+    for (const sel of ['#channels', '#instruments', '.ch-head', '#groupBox']) {
+      for (const ev of ['click', 'input', 'dblclick']) document.querySelector(sel).addEventListener(ev, recapture);
+    }
+    document.addEventListener('keydown', (e) => { if (/^Digit[0-8]$/.test(e.code)) recapture(); });
   }
 
   // ---------- wiring ----------
@@ -1238,6 +1277,7 @@
     initSwapPanel();
     inst = new window.InstPanel($('instruments'), () => setMuteFromEnabled(), { ...mergeHooks, barAfter: $('quietOff') });
     updateUnitLabels();
+    initClip();
     roll.onSeek = (sec) => { if (state.emu) seekTo(Math.min(Math.max(0, sec), songDuration())); };
     $('repeatMode').addEventListener('change', onCycleSettingsChanged);
     $('cycleMode').addEventListener('change', onCycleSettingsChanged);
