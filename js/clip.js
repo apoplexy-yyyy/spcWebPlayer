@@ -1,4 +1,4 @@
-// "この音を切り出す": saves a stretch of the song, just as it sounds now (ON/OFF, quiet OFF, volumes), as a WAV file.
+// "mp3書き出し": saves a stretch of the song, just as it sounds now (ON/OFF, quiet OFF, volumes), as an MP3 file.
 // Times are seconds of continuous play, so a range may run on past the loop end; the page shows them wrapped into the loop.
 (function () {
   'use strict';
@@ -10,16 +10,22 @@
   const PEAK = 0.9, MAX_BOOST = 4; // one sound alone is faint: the whole clip is raised towards this peak (balance kept)
   const EDGE_FADE = 0.01; // s: no click where the clip is cut
 
-  function encodeWav(L, R) {
-    const n = L.length, buf = new ArrayBuffer(44 + n * 4), v = new DataView(buf);
-    const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
-    str(0, 'RIFF'); v.setUint32(4, 36 + n * 4, true); str(8, 'WAVE');
-    str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true);
-    v.setUint32(24, SAMPLE_RATE, true); v.setUint32(28, SAMPLE_RATE * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true);
-    str(36, 'data'); v.setUint32(40, n * 4, true);
-    const s16 = (x) => Math.max(-32768, Math.min(32767, Math.round(x * 32768)));
-    for (let i = 0; i < n; i++) { v.setInt16(44 + i * 4, s16(L[i]), true); v.setInt16(46 + i * 4, s16(R[i]), true); }
-    return buf;
+  const KBPS = 192;
+  const VERSION = (document.querySelector('.version') || {}).textContent || '';
+
+  // The MP3 encoder (lamejs, 156 KB) is loaded the first time something is saved
+  let encoder = null;
+  function loadEncoder() {
+    if (!encoder) {
+      encoder = new Promise((resolve, reject) => {
+        const el = document.createElement('script');
+        el.src = 'js/vendor/lame.min.js?v=' + VERSION;
+        el.onload = () => resolve(window.lamejs);
+        el.onerror = () => { encoder = null; el.remove(); reject(new Error('lame.min.js')); };
+        document.head.appendChild(el);
+      });
+    }
+    return encoder;
   }
 
   class ClipTool {
@@ -192,18 +198,62 @@
       return this.node ? Math.min(this.end, this.start + Math.max(0, this.ctx.currentTime - this.playFrom)) : null;
     }
 
+    // Encode in short slices, so that the song playing meanwhile does not break up. Null when cancelled.
+    async encode(clip) {
+      const token = this.token, n = clip.n, BLOCK = 1152;
+      this.busy = true;
+      this.show();
+      const lame = await loadEncoder();
+      if (token !== this.token) return null;
+      const enc = new lame.Mp3Encoder(2, SAMPLE_RATE, KBPS);
+      const s16 = (x, from, to) => {
+        const o = new Int16Array(to - from);
+        for (let i = from; i < to; i++) o[i - from] = Math.max(-32768, Math.min(32767, Math.round(x[i] * 32768)));
+        return o;
+      };
+      const out = [];
+      let i = 0;
+      while (i < n) {
+        const until = performance.now() + 20;
+        while (i < n && performance.now() < until) {
+          const to = Math.min(n, i + BLOCK);
+          out.push(enc.encodeBuffer(s16(clip.L, i, to), s16(clip.R, i, to)));
+          i = to;
+        }
+        $('clipStatus').textContent = t('mp3 に変換しています… {pct}%', { pct: Math.floor((i / n) * 100) });
+        await new Promise((r) => setTimeout(r, 0));
+        if (token !== this.token) return null;
+      }
+      out.push(enc.flush());
+      this.busy = false;
+      this.show();
+      return new Blob(out, { type: 'audio/mpeg' });
+    }
+
     async save() {
-      const song = this.host.song(), name = this.fileName();
+      const name = this.fileName();
       const clip = await this.render();
       if (!clip) return;
+      const token = this.token;
+      let blob;
+      try {
+        blob = await this.encode(clip);
+      } catch (e) {
+        if (token !== this.token) return;
+        this.busy = false;
+        this.show();
+        $('clipStatus').textContent = t('mp3 に変換できませんでした。通信を確かめて、もう一度押してください');
+        return;
+      }
+      if (!blob) return;
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([encodeWav(clip.L, clip.R)], { type: 'audio/wav' }));
+      a.href = URL.createObjectURL(blob);
       a.download = name;
       document.body.appendChild(a);
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-      if (this.host.song() && this.host.song().emu === song.emu) $('clipStatus').textContent = t('保存しました：{name}', { name });
+      $('clipStatus').textContent = t('保存しました：{name}', { name });
     }
 
     time(sec) {
@@ -215,7 +265,7 @@
       const at = (sec) => this.time(sec).replace(':', 'm').replace(/\.\d$/, 's');
       const { text, all } = this.settings.sound;
       return `${this.host.song().title} ${at(this.start)}-${at(this.end)}${all ? '' : ' ' + text}`
-        .replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').slice(0, 120) + '.wav';
+        .replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').slice(0, 120) + '.mp3';
     }
 
     show() {
